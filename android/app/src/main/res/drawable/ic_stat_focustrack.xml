@@ -1,0 +1,11 @@
+<!-- The logo in one colour. Written by brand/logo/make_icons.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="1024" android:viewportHeight="1024">
+    <group android:pivotX="512" android:pivotY="512" android:scaleX="1.4" android:scaleY="1.4">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="116" android:strokeLineCap="round"
+            android:pathData="M759.9 615.5A272 272 0 1 1 408.5 264.1" />
+        <path android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="60"
+            android:strokeLineJoin="round" android:pathData="M546 478V216A262 262 0 0 1 808 478Z" />
+    </group>
+</vector>

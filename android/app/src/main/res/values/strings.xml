@@ -5,4 +5,6 @@
     <string name="widget_focus_score_desc">Shows your current focus score</string>
     <string name="widget_top_apps_desc">Shows your top 3 most used apps today</string>
     <string name="widget_quick_stats_desc">Quick overview of screen time, apps, sessions and focus</string>
+    <string name="guard_accessibility_why">Lets FocusTrack see which app is open, so it can block the ones you chose. While a friend\'s lock is on, it also closes the settings pages that would switch FocusTrack off. It does not read what is in your apps, and nothing leaves your phone.</string>
+    <string name="guard_admin_why">This stops FocusTrack from being uninstalled or force stopped while your apps are blocked. It gives FocusTrack no other control over your phone.</string>
 </resources>

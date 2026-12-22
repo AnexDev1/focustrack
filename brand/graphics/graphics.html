@@ -1,0 +1,78 @@
+<!doctype html><meta charset="utf-8"><title>FocusTrack graphics</title>
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden}
+body{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;color:#fff}
+.art{position:relative;overflow:hidden;width:100vw;height:100vh;isolation:isolate}
+.time{background:radial-gradient(70% 80% at 12% 0,#8aa0ff,transparent),linear-gradient(150deg,#4a66ee,#2434a6 75%)}
+.guard{background:radial-gradient(70% 80% at 12% 0,#a873ee,transparent),linear-gradient(150deg,#7d46c4,#43218a 80%)}
+.sleep{background:radial-gradient(70% 80% at 12% 0,#8270e6,transparent),linear-gradient(150deg,#5542b8,#241b66 80%)}
+.move{background:radial-gradient(70% 80% at 12% 0,#57b368,transparent),linear-gradient(150deg,#2e8040,#154f2c 80%)}
+.trend{background:radial-gradient(70% 80% at 12% 0,#37a8bc,transparent),linear-gradient(150deg,#15788a,#0a4458 80%)}
+.rest{background:radial-gradient(70% 80% at 12% 0,#e8854a,transparent),linear-gradient(150deg,#ba5316,#843009 80%)}
+.pale{background:radial-gradient(60% 70% at 0 0,#dfe6ff,transparent),radial-gradient(60% 70% at 100% 100%,#ffe3d6,transparent),#f1f3f8;color:#15181e}
+.ring{position:absolute;border-radius:50%;background:#ffffff0c;translate:-50% -50%;z-index:-1}
+.pale .ring{background:#3f5be40a}
+.a{position:absolute}
+h1{font-weight:700;letter-spacing:-.025em;line-height:1.04;text-wrap:balance}
+p{line-height:1.35;opacity:.9;text-wrap:balance}
+.lock{display:flex;align-items:center;font-weight:700;letter-spacing:-.02em;gap:.42em}.lock img{height:1.55em}
+.ph{position:absolute;background:linear-gradient(140deg,#4a5062,#0f1118 40%,#30343f);box-shadow:0 1.4em 3.4em #060a3088,inset 0 0 0 .1em #ffffff38}
+.ph img{display:block;width:100%}.ph:after{content:"";position:absolute;left:50%;translate:-50% 0;border-radius:50%;background:#0b0d12;aspect-ratio:1;width:3.4%;top:2.3%}
+.pc{position:absolute;overflow:hidden;box-shadow:0 1.4em 4em #060a3090,0 0 0 1px #ffffff38}.pc img{display:block;width:100%}
+.cta{display:inline-flex;align-items:center;border-radius:9em;background:#fff;color:#2434a6;font-weight:700;padding:.62em 1.25em;white-space:nowrap}
+.guard .cta{color:#512a98}.pale .cta{background:#3346c0;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:.5em}.chips b{padding:.45em 1em;border-radius:9em;background:#ffffff2b;font-weight:600}
+.obj{position:absolute;filter:drop-shadow(0 .6em 1em #0005)}
+</style><body><script>
+const S='../screens/',L='../logo/';
+const rings=(x,y,r)=>[1,1.55,2.2,3].map(k=>`<i class="ring" style="left:${x}px;top:${y}px;width:${r*k}px;height:${r*k}px"></i>`).join('');
+const at=(x,y,w,s,h,cls='')=>`<div class="a ${cls}" style="left:${x}px;top:${y}px;${w?`width:${w}px;`:''}font-size:${s}px">${h}</div>`;
+const h=(x,y,w,s,t)=>at(x,y,w,s,`<h1 style="font-size:1em">${t}</h1>`);
+const p=(x,y,w,s,t)=>at(x,y,w,s,`<p>${t}</p>`);
+const logo=(x,y,s,only)=>at(x,y,0,s,`<span class="lock"><img src="${L}icon.svg">${only?'':'FocusTrack'}</span>`);
+const phone=(x,y,w,img,rot=0)=>`<div class="ph" style="left:${x}px;top:${y}px;width:${w}px;padding:${w*.032}px;border-radius:${w*.155}px;font-size:${w*.05}px;rotate:${rot}deg"><img src="${S}phone-${img}.webp" style="border-radius:${w*.125}px"></div>`;
+const pc=(x,y,w,img,r=16)=>`<div class="pc" style="left:${x}px;top:${y}px;width:${w}px;border-radius:${r}px;font-size:${w*.02}px"><img src="${S}pc-${img}.webp"></div>`;
+const art=(x,y,w,k,rot=0)=>`<img class="obj" src="${S}art-${k}.webp" style="left:${x}px;top:${y}px;width:${w}px;rotate:${rot}deg">`;
+const cta=(x,y,s,t)=>at(x,y,0,s,`<span class="cta">${t}</span>`);
+const chips=(x,y,w,s,t)=>at(x,y,w,s,`<div class="chips">${t.map(c=>`<b>${c}</b>`).join('')}</div>`);
+const D=(w,h,tone,html,x)=>({w,h,tone,html,x});
+// A store screenshot: one line, one screen.
+const store=(tone,title,img,k,dark)=>D(1080,1920,tone,rings(540,1180,560)+at(80,92,920,82,`<h1 style="font-size:1em;text-align:center">${title}</h1>`)+phone(190,372,700,img)+art(740,310,300,k,8));
+const DESIGNS={
+ 'store/play-feature-1024x500':D(1024,500,'time',rings(790,270,330)+logo(56,62,28)+h(56,140,470,54,'See where your time goes')+p(56,322,420,22,'Screen time, sleep, steps and a blocker that holds.')+phone(560,54,226,'light-today',-6)+phone(778,92,226,'light-blocker',7)),
+ 'store/phone-1-today':store('time','Your whole day on one screen','light-today','clock'),
+ 'store/phone-2-blocker':store('guard','A friend keeps the password','light-blocker','shield'),
+ 'store/phone-3-sleep':store('sleep','Sleep, without a watch','light-sleep','moon'),
+ 'store/phone-4-steps':store('move','Steps, and what you did on the way','light-steps','steps'),
+ 'store/phone-5-breaks':store('rest','Notice the time you kept','light-breaks','mug'),
+ 'store/phone-6-trends':store('trend','See what is creeping up','light-trends','chart'),
+ 'store/phone-7-dark':D(1080,1920,'sleep',rings(540,1180,560)+at(80,92,920,82,'<h1 style="font-size:1em;text-align:center">At home in the dark, too</h1>')+phone(60,430,620,'dark-health',-5)+phone(430,560,620,'dark-today',5)),
+ 'store/windows-1-today-1920x1080':D(1920,1080,'time',rings(960,700,640)+at(0,70,1920,70,'<h1 style="font-size:1em;text-align:center">See where your day went</h1>')+pc(270,210,1380,'light-today',22)),
+ 'store/windows-2-blocker-1920x1080':D(1920,1080,'guard',rings(960,700,640)+at(0,70,1920,70,'<h1 style="font-size:1em;text-align:center">Block it, and mean it</h1>')+pc(270,210,1380,'light-blocker',22)),
+ 'store/windows-3-trends-1920x1080':D(1920,1080,'trend',rings(960,700,640)+at(0,70,1920,70,'<h1 style="font-size:1em;text-align:center">Spot what is creeping up</h1>')+pc(270,210,1380,'dark-trends',22)),
+ 'featured/hero-1920x1080':D(1920,1080,'time',rings(1330,600,620)+logo(110,120,46)+h(110,300,680,96,'See where your time goes, then block what takes it.')+p(110,770,600,34,'For Windows and Android. Free, and everything stays on your devices.')+pc(850,200,1240,'light-today',24)+phone(760,430,300,'light-blocker',-5)),
+ 'featured/hero-dark-1920x1080':D(1920,1080,'sleep',rings(1330,600,620)+logo(110,120,46)+h(110,320,700,96,'Your phone and PC, finally on the same page')+p(110,770,560,34,'Pair them once. They stay in step on their own.')+pc(850,200,1240,'dark-today',24)+phone(760,430,300,'dark-today',-5)),
+ 'featured/link-preview-1200x630':D(1200,630,'time',rings(900,360,380)+logo(64,64,32)+h(64,190,540,66,'See where your time goes, then block what takes it.')+p(64,520,500,25,'For Windows and Android')+pc(640,110,800,'light-today',18)+phone(590,250,190,'light-blocker',-5)),
+ 'featured/github-1280x640':D(1280,640,'pale',rings(960,340,380)+logo(72,72,36)+h(72,200,540,68,'Screen time that pushes back')+p(72,460,470,27,'Track, block and understand your day on Windows and Android.')+pc(660,120,820,'light-today',18)+phone(610,250,196,'light-steps',-5)),
+ 'featured/thumbnail-1280x720':D(1280,720,'guard',rings(960,370,430)+h(70,140,680,104,'My friend locked my apps')+logo(70,590,38)+art(790,150,430,'shield',6)),
+ 'social/x-header-1500x500':D(1500,500,'time',rings(1130,270,340)+h(420,150,470,62,'See where your time goes')+p(420,310,430,26,'For Windows and Android')+pc(930,86,680,'light-today',16)+phone(890,150,168,'light-blocker',-5)),
+ 'social/linkedin-1584x396':D(1584,396,'time',rings(1240,220,300)+logo(430,70,32)+h(430,140,520,56,'See where your time goes')+pc(1010,60,640,'light-today',16)+phone(965,96,150,'light-blocker',-5)),
+ 'social/post-launch-1080x1080':D(1080,1080,'time',rings(540,800,520)+logo(72,72,40)+h(72,170,900,92,'See where your time goes, then block what takes it.')+pc(250,520,1000,'light-today',22)+phone(90,600,290,'light-blocker',-5)),
+ 'social/post-friend-1080x1080':D(1080,1080,'guard',rings(780,720,520)+h(72,90,860,112,'Give your friend the password.')+p(72,370,620,40,'Then nobody can talk you into five more minutes. Not even you.')+art(590,520,430,'shield',6)+logo(72,950,42)),
+ 'social/post-night-1080x1080':D(1080,1080,'sleep',rings(760,330,480)+art(620,90,400,'moon')+h(72,470,900,112,'You were awake at 3:12.')+p(72,740,780,40,'FocusTrack noticed. It works out your sleep from when you put your phone down.')+logo(72,950,42)),
+ 'social/post-breaks-1080x1080':D(1080,1080,'rest',rings(760,330,480)+art(610,80,410,'mug')+h(72,500,900,112,'The best app today was none.')+p(72,770,780,40,'See your longest break from your phone, every day.')+logo(72,950,42)),
+ 'social/portrait-sync-1080x1350':D(1080,1350,'trend',rings(540,900,560)+logo(72,72,40)+h(72,170,900,96,'Your phone, live on your PC')+p(72,400,760,38,'Pair them with one code. Lose Wi-Fi, come back, carry on.')+pc(230,600,1040,'dark-today',22)+phone(80,690,310,'dark-today',-5)),
+ 'social/story-block-1080x1920':D(1080,1920,'guard',rings(540,1180,560)+logo(72,200,46)+h(72,310,900,116,'Block it. Give a friend the password.')+phone(230,760,620,'light-blocker')+art(700,650,330,'shield',8)),
+ 'social/story-day-1080x1920':D(1080,1920,'time',rings(540,1180,560)+logo(72,200,46)+h(72,310,900,116,'Where did today go?')+phone(230,680,620,'light-today')+art(700,570,330,'clock',8)),
+ 'ads/billboard-970x250':D(970,250,'time',rings(760,140,220)+logo(40,34,22)+h(40,78,420,40,'See where your time goes')+cta(40,176,18,'Get FocusTrack free')+pc(520,32,500,'light-today',12)+phone(478,48,112,'light-blocker',-5),2),
+ 'ads/leaderboard-728x90':D(728,90,'time',rings(620,50,120)+logo(18,25,26,1)+h(74,16,350,25,'See where your time goes,<br>then block what takes it')+cta(440,24,16,'Get it free')+art(590,3,84,'shield',6)+art(652,8,74,'clock',-4),2),
+ 'ads/rectangle-300x250':D(300,250,'guard',rings(232,160,130)+logo(20,18,15)+h(20,52,262,28,'Your friend keeps the password')+art(166,112,126,'shield',6)+p(20,124,140,14.5,'The blocker you can’t talk your way out of.')+cta(20,200,14.5,'Get it free'),2),
+ 'ads/large-rectangle-336x280':D(336,280,'time',rings(250,170,150)+logo(20,20,17)+h(20,60,180,31,'Where did today go?')+phone(198,38,122,'light-today',5)+cta(20,222,15,'Find out free'),2),
+ 'ads/half-page-300x600':D(300,600,'time',rings(150,420,210)+logo(24,26,20)+h(24,74,250,37,'See where your time goes')+p(24,166,240,17,'Then block what takes it.')+cta(24,218,16,'Get it free')+phone(52,296,196,'light-today'),2),
+ 'ads/skyscraper-160x600':D(160,600,'guard',rings(80,350,130)+logo(16,22,15)+h(16,62,134,26,'Block it, and mean it')+art(18,206,124,'shield',4)+p(16,356,130,15,'A friend sets the password. You get your evening back.')+cta(16,540,14,'Get it free'),2),
+ 'ads/mobile-320x50':D(320,50,'time',rings(290,25,70)+logo(9,11,18,1)+at(46,7,170,14,'<b style="line-height:1.25;display:block">See where your<br>time goes</b>')+cta(214,10,12.5,'Get it free'),3),
+ 'ads/mobile-large-320x100':D(320,100,'guard',rings(270,50,100)+h(14,12,210,20,'Your friend keeps the password')+cta(14,62,12,'Get it free')+logo(112,67,12.5)+art(226,4,90,'shield',6),3),
+};
+const name=decodeURIComponent(location.search.slice(1)),d=DESIGNS[name];
+if(d)document.body.innerHTML=`<div class="art ${d.tone}">${d.html}</div>`;
+</script>

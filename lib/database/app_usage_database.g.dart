@@ -562,17 +562,230 @@ class AppUsageSessionsCompanion extends UpdateCompanion<AppUsageSession> {
   }
 }
 
+class $HealthDaysTable extends HealthDays
+    with TableInfo<$HealthDaysTable, HealthDayRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HealthDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<DateTime> day = GeneratedColumn<DateTime>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dataMeta = const VerificationMeta('data');
+  @override
+  late final GeneratedColumn<String> data = GeneratedColumn<String>(
+    'data',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, data];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'health_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HealthDayRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('data')) {
+      context.handle(
+        _dataMeta,
+        this.data.isAcceptableOrUnknown(data['data']!, _dataMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dataMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  HealthDayRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HealthDayRow(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}day'],
+      )!,
+      data: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data'],
+      )!,
+    );
+  }
+
+  @override
+  $HealthDaysTable createAlias(String alias) {
+    return $HealthDaysTable(attachedDatabase, alias);
+  }
+}
+
+class HealthDayRow extends DataClass implements Insertable<HealthDayRow> {
+  /// Midnight, in the phone's time zone.
+  final DateTime day;
+  final String data;
+  const HealthDayRow({required this.day, required this.data});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<DateTime>(day);
+    map['data'] = Variable<String>(data);
+    return map;
+  }
+
+  HealthDaysCompanion toCompanion(bool nullToAbsent) {
+    return HealthDaysCompanion(day: Value(day), data: Value(data));
+  }
+
+  factory HealthDayRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HealthDayRow(
+      day: serializer.fromJson<DateTime>(json['day']),
+      data: serializer.fromJson<String>(json['data']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<DateTime>(day),
+      'data': serializer.toJson<String>(data),
+    };
+  }
+
+  HealthDayRow copyWith({DateTime? day, String? data}) =>
+      HealthDayRow(day: day ?? this.day, data: data ?? this.data);
+  HealthDayRow copyWithCompanion(HealthDaysCompanion data) {
+    return HealthDayRow(
+      day: data.day.present ? data.day.value : this.day,
+      data: data.data.present ? data.data.value : this.data,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HealthDayRow(')
+          ..write('day: $day, ')
+          ..write('data: $data')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, data);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HealthDayRow &&
+          other.day == this.day &&
+          other.data == this.data);
+}
+
+class HealthDaysCompanion extends UpdateCompanion<HealthDayRow> {
+  final Value<DateTime> day;
+  final Value<String> data;
+  final Value<int> rowid;
+  const HealthDaysCompanion({
+    this.day = const Value.absent(),
+    this.data = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HealthDaysCompanion.insert({
+    required DateTime day,
+    required String data,
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       data = Value(data);
+  static Insertable<HealthDayRow> custom({
+    Expression<DateTime>? day,
+    Expression<String>? data,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (data != null) 'data': data,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HealthDaysCompanion copyWith({
+    Value<DateTime>? day,
+    Value<String>? data,
+    Value<int>? rowid,
+  }) {
+    return HealthDaysCompanion(
+      day: day ?? this.day,
+      data: data ?? this.data,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<DateTime>(day.value);
+    }
+    if (data.present) {
+      map['data'] = Variable<String>(data.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HealthDaysCompanion(')
+          ..write('day: $day, ')
+          ..write('data: $data, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppUsageDatabase extends GeneratedDatabase {
   _$AppUsageDatabase(QueryExecutor e) : super(e);
   $AppUsageDatabaseManager get managers => $AppUsageDatabaseManager(this);
   late final $AppUsageSessionsTable appUsageSessions = $AppUsageSessionsTable(
     this,
   );
+  late final $HealthDaysTable healthDays = $HealthDaysTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [appUsageSessions];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    appUsageSessions,
+    healthDays,
+  ];
 }
 
 typedef $$AppUsageSessionsTableCreateCompanionBuilder =
@@ -861,10 +1074,151 @@ typedef $$AppUsageSessionsTableProcessedTableManager =
       AppUsageSession,
       PrefetchHooks Function()
     >;
+typedef $$HealthDaysTableCreateCompanionBuilder =
+    HealthDaysCompanion Function({
+      required DateTime day,
+      required String data,
+      Value<int> rowid,
+    });
+typedef $$HealthDaysTableUpdateCompanionBuilder =
+    HealthDaysCompanion Function({
+      Value<DateTime> day,
+      Value<String> data,
+      Value<int> rowid,
+    });
+
+class $$HealthDaysTableFilterComposer
+    extends Composer<_$AppUsageDatabase, $HealthDaysTable> {
+  $$HealthDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<DateTime> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HealthDaysTableOrderingComposer
+    extends Composer<_$AppUsageDatabase, $HealthDaysTable> {
+  $$HealthDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<DateTime> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HealthDaysTableAnnotationComposer
+    extends Composer<_$AppUsageDatabase, $HealthDaysTable> {
+  $$HealthDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<DateTime> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get data =>
+      $composableBuilder(column: $table.data, builder: (column) => column);
+}
+
+class $$HealthDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppUsageDatabase,
+          $HealthDaysTable,
+          HealthDayRow,
+          $$HealthDaysTableFilterComposer,
+          $$HealthDaysTableOrderingComposer,
+          $$HealthDaysTableAnnotationComposer,
+          $$HealthDaysTableCreateCompanionBuilder,
+          $$HealthDaysTableUpdateCompanionBuilder,
+          (
+            HealthDayRow,
+            BaseReferences<_$AppUsageDatabase, $HealthDaysTable, HealthDayRow>,
+          ),
+          HealthDayRow,
+          PrefetchHooks Function()
+        > {
+  $$HealthDaysTableTableManager(_$AppUsageDatabase db, $HealthDaysTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HealthDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HealthDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HealthDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<DateTime> day = const Value.absent(),
+                Value<String> data = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HealthDaysCompanion(day: day, data: data, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required DateTime day,
+                required String data,
+                Value<int> rowid = const Value.absent(),
+              }) => HealthDaysCompanion.insert(
+                day: day,
+                data: data,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HealthDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppUsageDatabase,
+      $HealthDaysTable,
+      HealthDayRow,
+      $$HealthDaysTableFilterComposer,
+      $$HealthDaysTableOrderingComposer,
+      $$HealthDaysTableAnnotationComposer,
+      $$HealthDaysTableCreateCompanionBuilder,
+      $$HealthDaysTableUpdateCompanionBuilder,
+      (
+        HealthDayRow,
+        BaseReferences<_$AppUsageDatabase, $HealthDaysTable, HealthDayRow>,
+      ),
+      HealthDayRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppUsageDatabaseManager {
   final _$AppUsageDatabase _db;
   $AppUsageDatabaseManager(this._db);
   $$AppUsageSessionsTableTableManager get appUsageSessions =>
       $$AppUsageSessionsTableTableManager(_db, _db.appUsageSessions);
+  $$HealthDaysTableTableManager get healthDays =>
+      $$HealthDaysTableTableManager(_db, _db.healthDays);
 }

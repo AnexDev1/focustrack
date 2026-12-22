@@ -1,0 +1,139 @@
+<!doctype html><meta charset="utf-8"><title>FocusTrack film</title>
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#0b0e16}
+body{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;color:#fff;--f:112px}
+.v{--f:112px}
+.s{position:absolute;inset:0;overflow:hidden;visibility:hidden;perspective:1800px}
+.time{background:radial-gradient(70% 80% at 12% 0,#8aa0ff,transparent),linear-gradient(150deg,#4a66ee,#2434a6 75%)}
+.guard{background:radial-gradient(70% 80% at 12% 0,#a873ee,transparent),linear-gradient(150deg,#7d46c4,#43218a 80%)}
+.sleep{background:radial-gradient(70% 80% at 12% 0,#8270e6,transparent),linear-gradient(150deg,#5542b8,#241b66 80%)}
+.move{background:radial-gradient(70% 80% at 12% 0,#57b368,transparent),linear-gradient(150deg,#2e8040,#154f2c 80%)}
+.rest{background:radial-gradient(70% 80% at 12% 0,#e8854a,transparent),linear-gradient(150deg,#ba5316,#843009 80%)}
+.trend{background:radial-gradient(70% 80% at 12% 0,#37a8bc,transparent),linear-gradient(150deg,#15788a,#0a4458 80%)}
+.pale{background:radial-gradient(60% 70% at 0 0,#dfe6ff,transparent),radial-gradient(60% 70% at 100% 100%,#ffe3d6,transparent),#f1f3f8;color:#15181e}
+.night{background:radial-gradient(60% 60% at 50% 45%,#1b2450,transparent),#080a12}
+.a{position:absolute}.c{left:0;right:0;text-align:center}
+h1{font-size:var(--f);font-weight:700;letter-spacing:-.028em;line-height:1.06}
+h1 span{display:inline-block;overflow:hidden;vertical-align:top;padding:.06em .04em .14em;margin:-.06em -.04em -.14em}h1 span b{display:inline-block;font-weight:700}
+p{font-size:calc(var(--f)*.38);line-height:1.35;color:#ffffffdd}
+.ring{position:absolute;border-radius:50%;background:#ffffff0d;translate:-50% -50%}
+.ph{position:absolute;background:linear-gradient(140deg,#4a5062,#0f1118 40%,#30343f);box-shadow:0 40px 110px #060a3099,inset 0 0 0 2px #ffffff38}
+.ph img{display:block;width:100%}.ph:after{content:"";position:absolute;left:50%;translate:-50% 0;border-radius:50%;background:#0b0d12;aspect-ratio:1;width:3.4%;top:2.3%}
+.pc{position:absolute;overflow:hidden;border-radius:24px;box-shadow:0 40px 120px #060a3099,0 0 0 1px #ffffff40}.pc img{display:block;width:100%}
+.obj{position:absolute;filter:drop-shadow(0 26px 40px #0006)}
+.big{font-size:calc(var(--f)*2.3);font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.card{position:absolute;width:330px;height:236px;border-radius:40px;padding:30px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:0 30px 70px #060a3080}
+.card small{position:absolute;top:28px;font-size:27px;font-weight:600}.card b{font-size:52px;letter-spacing:-.02em;line-height:1.1}.card img{position:absolute;right:12px;top:6px;width:134px}
+.pill{display:inline-flex;align-items:center;gap:20px;border-radius:99px;padding:20px 40px;background:#ffffff26;font-size:42px;font-weight:650}
+.live{position:absolute;border-radius:38px;padding:26px 34px;background:#ffffff2b;width:440px;font-size:26px}.live b{display:flex;justify-content:space-between;font-size:42px;font-variant-numeric:tabular-nums}
+.live:after{content:"";position:absolute;right:34px;top:36px;width:16px;height:16px;border-radius:50%;background:#7dffb0}
+.field{position:absolute;display:flex;align-items:center;gap:22px;width:760px;height:150px;border-radius:44px;background:#fff;padding:0 50px}
+.field i{width:32px;height:32px;border-radius:50%;background:#43218a}
+.wm{font-size:150px;font-weight:700;letter-spacing:-.035em}
+</style><body><script>
+const V=location.search.includes('v'),W=V?1080:1920,H=V?1920:1080,X=W/2,Y=H/2; if(V)document.body.classList.add('v');
+const S='../screens/',LENGTH=43,CUES=[],draws=[];
+const OUT='cubic-bezier(.16,1,.3,1)',IN='cubic-bezier(.7,0,.84,0)',IO='cubic-bezier(.65,0,.35,1)';
+const SPRING='linear('+Array.from({length:41},(_,i)=>{const t=i/40;return (1-Math.exp(-7*t)*Math.cos(9.5*t)).toFixed(4)}).join()+')';
+const el=(parent,html)=>{const t=document.createElement('template');t.innerHTML=html.trim();const e=t.content.firstChild;parent.append(e);return e};
+const all=[];
+// in: holds its first frame until it starts. go: leaves the element alone until it starts.
+const move=(e,t,d,k,ease,fill)=>{const a=e.animate(k,{delay:t*1000,duration:d*1000,easing:ease,fill});a.pause();all.push(a);return e};
+const enter=(e,t,d,k,ease=OUT)=>move(e,t,d,k,ease,'both'),go=(e,t,d,k,ease=IO)=>move(e,t,d,k,ease,'forwards');
+const cue=(t,k,v=1)=>CUES.push([t,k,v]);
+const lerp=(a,b,t)=>a+(b-a)*Math.min(1,Math.max(0,t)),ease3=t=>1-(1-Math.min(1,Math.max(0,t)))**3;
+const time=m=>{m=Math.round(m);return m<60?m+'m':Math.floor(m/60)+'h '+String(m%60).padStart(1,'0')+'m'};
+function scene(tone,from,to,open='circle',cx=50,cy=50){
+  const s=el(document.body,`<div class="s ${tone}"></div>`);s.from=from;s.to=to;
+  if(open==='circle')enter(s,from,.75,[{clipPath:`circle(0% at ${cx}% ${cy}%)`},{clipPath:`circle(125% at ${cx}% ${cy}%)`}],IO);
+  if(open==='up')enter(s,from,.6,[{clipPath:'inset(100% 0 0 0)'},{clipPath:'inset(0 0 0 0)'}],OUT);
+  draws.push(t=>{s.style.visibility=t>=from&&t<to?'visible':'hidden'});return s}
+function rings(s,x,y,r,t){[3,2.2,1.5,.9].forEach((k,i)=>enter(el(s,`<i class="ring" style="left:${x}px;top:${y}px;width:${r*k}px;height:${r*k}px"></i>`),t+.1*(3-i),1.4,[{scale:.3,opacity:0},{scale:1,opacity:1}]))}
+function title(s,t,text,{x=0,y=0,w=W,align='center',out,gap=.07}={}){
+  const h=el(s,`<h1 class="a" style="left:${x}px;top:${y}px;width:${w}px;text-align:${align}"></h1>`);
+  text.split(' ').forEach((word,i)=>{if(word==='/'){h.append(document.createElement('br'));return}const b=el(h,`<span><b>${word}</b></span>`).firstChild;h.append(' ');enter(b,t+i*gap,.7,[{transform:'translateY(110%) rotate(6deg)'},{transform:'none'}])});
+  if(out)go(h,out,.35,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-50px)'}],IN);return h}
+const phone=(s,x,y,w,img)=>el(s,`<div class="ph" style="left:${x}px;top:${y}px;width:${w}px;padding:${w*.032}px;border-radius:${w*.155}px"><img src="${S}phone-${img}.webp" style="border-radius:${w*.125}px"></div>`);
+const pc=(s,x,y,w,img)=>el(s,`<div class="pc" style="left:${x}px;top:${y}px;width:${w}px"><img src="${S}pc-${img}.webp"></div>`);
+const art=(s,x,y,w,k)=>el(s,`<img class="obj" src="${S}art-${k}.webp" style="left:${x}px;top:${y}px;width:${w}px">`);
+const pop=(e,t,d=1)=>enter(e,t,d,[{scale:0,opacity:0},{scale:1,opacity:1}],SPRING);
+const float=(e,amp,per,ph=0)=>draws.push(t=>{e.style.translate=`0 ${Math.sin(t/per*6.283+ph)*amp}px`});
+
+/* 1. Just five minutes (0 to 6) */
+{const s=scene('night',0,6.8,'');
+ const apps=['video','photo-feed','chat','puzzle','music','browser','mail','notes'];
+ for(let i=0;i<96;i++){const ang=i*2.399,r=Math.max(W,H)*(V?.75:.78),t=1.9+3.1*(1-(1-i/96)**1.5),e=el(s,`<img class="a" src="${S}app-${apps[i%8]}.webp" style="left:${X-80}px;top:${Y-80}px;width:160px">`);
+  enter(e,t,1.9,[{transform:`translate(${Math.cos(ang)*250}px,${Math.sin(ang)*170}px) scale(0)`,opacity:0},{opacity:1,offset:.2},{transform:`translate(${Math.cos(ang)*r}px,${Math.sin(ang)*r*(V?1:.8)}px) scale(1.5) rotate(${(i%2?1:-1)*30}deg)`,opacity:1}],'cubic-bezier(.35,0,.8,.75)');if(i%6==0)cue(t,'tick',.25+i/170)}
+ title(s,.35,V?'Just five / minutes.':'Just five minutes.',{y:Y-(V?170:90),out:1.75}).style.fontSize='160px';
+ const n=el(s,`<div class="big a c" style="top:${Y-120}px">5m</div>`);enter(n,1.95,.5,[{opacity:0,scale:.7},{opacity:1,scale:1}],SPRING);
+ draws.push(t=>{const k=Math.min(1,Math.max(0,(t-2.3)/2.7));n.textContent=time(lerp(5,136,k**2.6));n.style.translate=k>0&&k<1?`${Math.sin(t*90)*k*5}px ${Math.cos(t*77)*k*5}px`:'0 0'});
+ go(n,5,.5,[{scale:1},{scale:1.12}],SPRING);const w=el(s,`<p class="a c" style="top:${Y+165}px;font-size:60px">Where did they go?</p>`);enter(w,5.05,.5,[{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'none'}]);cue(5,'hit',.8)}
+
+/* 2. The logo (6 to 9) */
+{const s=scene('time',6,9.8);cue(6,'whoosh');rings(s,X,Y,520,6.2);
+ const k=V?0:1,g=el(s,`<svg class="a" viewBox="0 0 1024 1024" style="left:${X-230}px;top:${Y-230-(V?90:0)}px;width:460px;overflow:visible"><defs><linearGradient id="r" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#C9D6FF"/></linearGradient><linearGradient id="o" x1=".1" y1="0" x2=".9" y2="1"><stop stop-color="#FFB48E"/><stop offset="1" stop-color="#FF6433"/></linearGradient></defs><path d="M408.5 264.1A272 272 0 1 0 759.9 615.5" pathLength="1" fill="none" stroke="url(#r)" stroke-width="116" stroke-linecap="round" stroke-dasharray="1 2"/><g style="transform-origin:546px 478px"><path d="M546 478V216A262 262 0 0 1 808 478Z" fill="url(#o)" stroke="url(#o)" stroke-width="60" stroke-linejoin="round"/></g></svg>`);
+ enter(g.querySelector('path[pathLength]'),6.35,.85,[{strokeDashoffset:1,opacity:0},{opacity:1,offset:.05},{strokeDashoffset:0,opacity:1}],IO);
+ enter(g.querySelector('g'),7,.9,[{transform:'translate(190px,-190px) scale(0) rotate(80deg)'},{transform:'none'}],SPRING);cue(7.05,'pop',1.2);
+ go(g,7.5,.7,[{transform:'none'},{transform:k?'translateX(-440px) scale(.72)':'translateY(-110px) scale(.8)'}]);
+ const w=el(s,`<div class="wm a" style="${V?`left:0;right:0;text-align:center;top:${Y+90}px`:`left:${X-250}px;top:${Y-102}px`}">FocusTrack</div>`);enter(w,7.7,.8,[{clipPath:'inset(-20% 100% -20% 0)',transform:'translateX(-70px)'},{clipPath:'inset(-20% -5% -20% 0)',transform:'none'}])}
+
+/* 3. Today (9 to 15) */
+{const s=scene('time',9,15.8,'up');cue(9,'whoosh',.7);const px=V?X-250:1130,py=V?610:80,pw=V?500:420;rings(s,px+pw/2,V?1150:Y,560,9.1);
+ title(s,9.3,V?'See where / your time goes':'See where / your time / goes',V?{y:190}:{x:150,y:250,w:900,align:'left'});
+ const p=el(s,`<p class="a" style="${V?'left:0;right:0;text-align:center;top:450px':'left:154px;top:640px'}">Every app. Every hour. Phone and PC.</p>`);enter(p,10,.6,[{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'none'}]);
+ const f=phone(s,px,py,pw,'light-today');enter(f,9.35,1.5,[{transform:'translateY(1100px) rotateX(35deg) rotateY(-50deg)'},{transform:'rotateX(4deg) rotateY(-16deg) rotateZ(2deg)'}]);
+ go(f,11.4,3.6,[{transform:'rotateX(4deg) rotateY(-16deg) rotateZ(2deg)'},{transform:'rotateX(-2deg) rotateY(12deg) rotateZ(-1deg)'}]);
+ [['Sleep','8h 37m','moon','sleep',V?30:860,V?860:110],['Steps','8,246','steps','move',V?722:1500,V?1010:330],['Longest break','2h 19m','mug','rest',V?30:850,V?1300:700]].forEach(([a,b,c,tone,x,y],i)=>{
+  const e=el(s,`<div class="card ${tone}" style="left:${x}px;top:${y}px"><small>${a}</small><img src="${S}art-${c}.webp"><b>${b}</b></div>`);enter(e,11.5+i*.5,1,[{transform:`translate(${px+pw/2-x-165}px,${py+400-y}px) scale(0) rotate(${i%2?30:-30}deg)`},{transform:`rotate(${i%2?4:-4}deg)`}],SPRING);float(e,9,3.4,i*2);cue(11.55+i*.5,'pop',1+i*.12)})}
+
+/* 4. Phone and PC (15 to 20.5) */
+{const s=scene('trend',15,21.3,'circle',V?50:20,80);cue(15,'whoosh',.8);rings(s,X,V?1200:700,620,15.2);
+ title(s,15.3,V?'Your phone, / live on your PC':'Your phone, live on your PC',{y:V?170:70});
+ const d=pc(s,V?120:560,V?640:260,V?1240:1240,'dark-today');enter(d,15.5,1.4,[{transform:'translateX(1500px) rotateY(-50deg)'},{transform:'rotateY(-9deg) rotateX(3deg)'}]);go(d,17,3.8,[{transform:'rotateY(-9deg) rotateX(3deg)'},{transform:'rotateY(-2deg) rotateX(0) translateX(-24px)'}]);
+ const f=phone(s,V?60:180,V?860:300,V?380:340,'dark-today');enter(f,15.8,1.3,[{transform:'translateX(-900px) rotateY(50deg)'},{transform:'rotateY(12deg)'}]);
+ const lx=V?60:180,ly=V?1500:850,rx=V?580:1330;
+ const l=el(s,`<div class="live" style="left:${lx}px;top:${ly}px;background:#0a4458ee">My phone<b><span>Music</span><time></time></b></div>`),r=el(s,`<div class="live" style="left:${rx}px;top:${ly}px;background:#0a4458ee">Seen on this PC<b><span>Music</span><time></time></b></div>`);
+ pop(l,16.9);cue(16.95,'pop',1);pop(r,18);cue(18.05,'pop',1.3);
+ draws.push(t=>{const c='04:'+String(12+Math.max(0,Math.floor(t-16.9))).padStart(2,'0');s.querySelectorAll('time').forEach(e=>e.textContent=c)});
+ for(let i=0;i<7;i++){const o=el(s,`<i class="a" style="left:0;top:${ly+62}px;width:22px;height:22px;border-radius:50%;background:#7dffb0;box-shadow:0 0 30px #7dffb0"></i>`);const t=17.4+i*.42;enter(o,t,.75,[{transform:`translateX(${lx+440}px)`,opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.85},{transform:`translateX(${rx-22}px)`,opacity:0}],IO)}}
+
+/* 5. The blocker (20.5 to 28.5) */
+{const s=scene('guard',20.5,29.3);cue(20.5,'whoosh');rings(s,X,Y+60,560,20.7);
+ title(s,20.8,V?'Block what / takes it':'Block what takes it',{y:V?230:90,out:24.1});
+ const icons=['video','photo-feed','puzzle'].map((n,i)=>{const e=el(s,`<div class="a" style="left:${X-110+(i-1)*(V?300:360)}px;top:${Y-30}px;width:220px"><img src="${S}app-${n}.webp" style="width:100%;display:block"></div>`);enter(e,21.2+i*.12,.9,[{transform:'translateY(700px)'},{transform:'none'}],SPRING);
+  go(e.firstChild,22.35+i*.04,.3,[{filter:'none'},{filter:'grayscale(1) brightness(.62)'}]);go(e,24.1,.4,[{opacity:1,scale:1},{opacity:0,scale:.6}],IN);return e});
+ icons.forEach(e=>go(e,22.3,.45,[{transform:'none'},{transform:'translateY(26px) scale(.93)',offset:.4},{transform:'none'}],OUT));
+ const sh=art(s,X-230,Y-150,460,'shield');enter(sh,22,.4,[{transform:'translateY(-1100px) scale(1.7)'},{transform:'none'}],'cubic-bezier(.6,0,1,.7)');cue(22.38,'lock',1);
+ go(sh,22.4,.5,[{scale:'1.12 .86'},{scale:1}],SPRING);go(sh,24.1,.7,[{transform:'none'},{transform:V?'translateY(-330px) scale(.8)':'translateY(-270px) scale(.62)'}]);
+ title(s,24.5,V?'Give a friend / the password':'Give a friend the password',{y:V?Y+90:Y+20});
+ const fy=V?Y+390:Y+210,f=el(s,`<div class="field" style="left:${X-380}px;top:${fy}px"></div>`);enter(f,25,.7,[{opacity:0,transform:'translateY(90px)'},{opacity:1,transform:'none'}]);
+ for(let i=0;i<9;i++){pop(el(f,'<i></i>'),25.6+i*.13,.35);cue(25.6+i*.13,'key',1)}
+ go(f,27,.5,[0,-34,30,-22,16,-8,0].map(x=>({transform:`translateX(${x}px)`})),'linear');cue(27,'no',1);
+ const no=el(s,`<p class="a c" style="top:${fy+180}px;font-weight:650">That isn’t the password.</p>`);enter(no,27.05,.4,[{opacity:0,transform:'translateY(-20px)'},{opacity:1,transform:'none'}])}
+
+/* 6. The rest of the day (28.5 to 34.5) */
+[['sleep','moon','Know how you slept',v=>time(v*517),'No watch needed'],['move','steps','Count every walk',v=>Math.round(v*8246).toLocaleString('en-US'),'And what you did on the way'],['rest','mug','Keep some for yourself',v=>time(v*139),'Your longest break today']].forEach(([tone,k,head,num,sub],i)=>{
+ const t=28.5+i*2,s=scene(tone,t,t+2.8,'circle',V?50:74,V?35:50);cue(t,'whoosh',.6);const ax=V?X-300:1130,ay=V?270:230;rings(s,ax+300,ay+300,560,t);
+ const a=art(s,ax,ay,600,k);enter(a,t+.15,1.1,[{transform:'scale(.2) rotate(-50deg)'},{transform:'rotate(4deg)'}],SPRING);float(a,14,2.6);
+ const o=V?{y:960}:{x:150,y:290,w:1000,align:'left'};title(s,t+.2,head,{...o,gap:.05});
+ const n=el(s,`<div class="big a" style="${V?'left:0;right:0;text-align:center;top:1210px':'left:142px;top:575px'}"></div>`);enter(n,t+.35,.5,[{opacity:0,transform:'translateY(50px)'},{opacity:1,transform:'none'}]);draws.push(x=>n.textContent=num(ease3((x-t-.35)/1.05)));
+ enter(el(s,`<p class="a" style="${V?'left:0;right:0;text-align:center;top:1480px':'left:152px;top:835px'}">${sub}</p>`),t+.6,.5,[{opacity:0},{opacity:1}])});
+
+/* 7. Private (34.5 to 38) */
+{const s=scene('pale',34.5,38.8,'up');cue(34.5,'whoosh',.6);const g=V?230:200,y=Y-g*1.5;
+ ['No account.','No cloud.',V?'Nothing leaves / your devices.':'Nothing leaves your devices.'].forEach((x,i)=>{title(s,34.8+i*.75,x,{y:y+i*g}).style.fontSize=V?'124px':'136px';cue(34.8+i*.75,'hit',.45)})}
+
+/* 8. Goodbye (38 to 43) */
+{const s=scene('time',38,99);cue(38,'whoosh');rings(s,X,Y,640,38.2);
+ const i=el(s,`<img class="a" src="../logo/icon.svg" style="left:${X-120}px;top:${V?330:110}px;width:240px;border-radius:56px;box-shadow:0 26px 70px #0a124a80">`);enter(i,38.3,1,[{transform:'scale(0) rotate(-60deg)'},{transform:'none'}],SPRING);cue(38.4,'pop',.8);
+ const w=el(s,`<div class="wm a c" style="top:${V?600:366}px;font-size:${V?150:140}px">FocusTrack</div>`);enter(w,38.7,.8,[{opacity:0,transform:'translateY(60px)'},{opacity:1,transform:'none'}]);
+ const p=el(s,`<p class="a c" style="top:${V?800:555}px;font-size:${V?46:44}px">See where your time goes,${V?'<br>':' '}then block what takes it.</p>`);enter(p,39.1,.7,[{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}]);
+ const c=el(s,`<div class="a c" style="top:${V?970:650}px"><span class="pill" style="background:#fff;color:#2434a6">Free for Windows and Android</span></div>`);enter(c,39.5,.9,[{opacity:0,scale:.6},{opacity:1,scale:1}],SPRING);
+ const d=pc(s,V?-60:X-560,V?1240:830,V?1200:1120,'light-today');enter(d,39.6,1.5,[{transform:'translateY(700px) rotateX(40deg)'},{transform:'none'}]);
+ const f=phone(s,V?700:X+430,V?1170:760,V?300:240,'light-blocker');enter(f,39.9,1.4,[{transform:'translateY(900px) rotate(20deg)'},{transform:'rotate(6deg)'}]);
+ const b=el(document.body,'<div class="a" style="inset:0;background:#0b0e16;pointer-events:none"></div>');enter(b,42.3,.7,[{opacity:0},{opacity:1}],'linear')}
+
+function seek(t){for(const a of all)a.currentTime=t*1000;for(const d of draws)d(t)}
+seek(0);
+if(location.hash==='#play'){const z=performance.now();(function f(){seek(((performance.now()-z)/1000)%LENGTH);requestAnimationFrame(f)})()}
+</script>

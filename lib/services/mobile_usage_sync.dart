@@ -1,107 +1,81 @@
-import 'dart:async';
-import 'dart:io';
-import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focustrack/database/app_usage_database.dart';
 import 'package:focustrack/providers/database_provider.dart';
+import 'package:focustrack/providers/usage_views.dart';
+import 'package:focustrack/services/android_health.dart';
 import 'package:focustrack/services/android_usage_service.dart';
+import 'package:focustrack/services/phone_link.dart';
+import 'package:focustrack/services/sync_client.dart';
 
-/// Service that syncs Android UsageStats data into the local Drift database
-/// so the existing analytics pipeline works seamlessly.
+/// Copies what Android recorded into FocusTrack's own database.
 class MobileUsageSyncService {
   final AppUsageDatabase _database;
-  Timer? _syncTimer;
+  final bool _isAndroid;
+  bool _caughtUp = false;
+  Future<void>? _running;
+  Future<bool>? _importing;
 
-  MobileUsageSyncService(this._database);
+  MobileUsageSyncService(this._database, {required bool isAndroid})
+    : _isAndroid = isAndroid;
 
-  /// Start periodic syncing of usage data from Android.
-  void startSync() {
-    // Initial sync
-    syncNow();
-    // Sync every 60 seconds
-    _syncTimer?.cancel();
-    _syncTimer = Timer.periodic(const Duration(seconds: 60), (_) => syncNow());
-  }
+  Future<void> syncNow() =>
+      _running ??= _sync().whenComplete(() => _running = null);
 
-  void stopSync() {
-    _syncTimer?.cancel();
-    _syncTimer = null;
-  }
-
-  /// Perform an immediate sync of today's usage events into the database.
-  Future<void> syncNow() async {
-    if (!Platform.isAndroid) return;
-
-    final hasPermission = await AndroidUsageStatsService.hasPermission();
-    if (!hasPermission) return;
-
+  Future<void> _sync() async {
+    if (!_isAndroid || !await AndroidUsageStatsService.hasPermission()) return;
     final now = DateTime.now();
-    final startOfDay = DateTime(now.year, now.month, now.day);
-    final events = await AndroidUsageStatsService.getTodayEvents();
-
-    final companions = events
-        .where(
-          (event) =>
-              !event.packageName.contains('focustrack') &&
-              event.durationMs > 1000,
-        )
-        .map(
-          (event) => AppUsageSessionsCompanion(
-            appName: Value(event.appName),
-            windowTitle: const Value(null),
-            startTime: Value(
-              DateTime.fromMillisecondsSinceEpoch(event.startTime),
-            ),
-            endTime: Value(DateTime.fromMillisecondsSinceEpoch(event.endTime)),
-            durationMs: Value(event.durationMs),
-            idleTimeMs: const Value(0),
-            isActive: const Value(false),
-            source: const Value('mobile'),
-          ),
-        )
-        .toList();
-
-    final deleteStmt = _database.delete(_database.appUsageSessions)
-      ..where(
-        (tbl) =>
-            tbl.source.equals('mobile') &
-            tbl.startTime.isBiggerOrEqualValue(startOfDay) &
-            tbl.startTime.isSmallerThanValue(
-              startOfDay.add(const Duration(days: 1)),
-            ),
-      );
-    await deleteStmt.go();
-
-    if (companions.isNotEmpty) {
-      await _database.insertMobileSessions(companions);
+    // Android keeps about a week, so days when the app stayed closed are
+    // still there the first time it opens.
+    for (var ago = _caughtUp ? 0 : 6; ago >= 0; ago--) {
+      final from = DateTime(now.year, now.month, now.day - ago);
+      final day = await AndroidUsageStatsService.getDay(from);
+      // It may also have forgotten; then what was saved before is better.
+      if (day != null && (ago == 0 || (day['sessions'] as List).isNotEmpty)) {
+        await savePhoneDay(_database, day);
+      }
+      final health = await AndroidHealth.day(from);
+      if (health != null) await _database.saveHealthDay(health);
     }
+    _caughtUp = true;
   }
 
-  /// Sync usage stats for a specific time range (for historical data).
-  Future<void> syncRange(DateTime start, DateTime end) async {
-    if (!Platform.isAndroid) return;
+  /// Takes over the days of the PC that LiveSync.kt received. True if any.
+  Future<bool> importPcDays() =>
+      _importing ??= _importPcDays().whenComplete(() => _importing = null);
 
-    final stats = await AndroidUsageStatsService.getUsageStats(start, end);
-    // Stats are aggregated — we only use them for overview,
-    // detailed events come from getTodayEvents/syncNow
-    // This could be extended for multi-day historical import
+  Future<bool> _importPcDays() async {
+    if (!_isAndroid) return false;
+    // Four weeks at most, and new copies of today may come in meanwhile.
+    for (var taken = 0; taken < 40; taken++) {
+      final day = await SyncClient.nextPcDay();
+      if (day == null) return taken > 0;
+      await savePcDay(_database, day);
+      await SyncClient.pcDayDone(day);
+    }
+    return true;
+  }
+
+  /// Reads the whole week again, after a permission was given.
+  Future<void> catchUp() {
+    _caughtUp = false;
+    return syncNow();
   }
 }
 
-Future<MobileUsageSyncService> getMobileUsageSyncService(Ref ref) async {
-  final database = await ref.read(databaseInitializerProvider.future);
-  return MobileUsageSyncService(database);
-}
-
-/// Provider for mobile usage sync service.
-final mobileUsageSyncProvider = FutureProvider<MobileUsageSyncService>((
-  ref,
-) async {
-  return getMobileUsageSyncService(ref);
-});
+final mobileUsageSyncProvider = FutureProvider<MobileUsageSyncService>(
+  (ref) async => MobileUsageSyncService(
+    await ref.read(databaseInitializerProvider.future),
+    isAndroid: ref.read(isAndroidProvider),
+  ),
+);
 
 /// Provider to track permission state.
 final usagePermissionProvider = FutureProvider<bool>((ref) async {
-  if (!Platform.isAndroid) return true; // Desktop doesn't need this
+  if (!ref.watch(isAndroidProvider)) return true; // Desktop doesn't need this
   return AndroidUsageStatsService.hasPermission();
+});
+
+final healthAccessProvider = FutureProvider<HealthAccess>((ref) async {
+  if (!ref.watch(isAndroidProvider)) return HealthAccess.ready;
+  return AndroidHealth.access();
 });

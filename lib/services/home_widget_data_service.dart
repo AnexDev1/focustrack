@@ -9,15 +9,15 @@ class HomeWidgetDataService {
   static Future<void> updateWidgetData() async {
     if (!Platform.isAndroid) return;
 
-    final now = DateTime.now();
-    final startOfDay = DateTime(now.year, now.month, now.day);
-
-    // Fetch today's usage stats
-    final stats = await AndroidUsageStatsService.getUsageStats(startOfDay, now);
-    stats.sort((a, b) => b.totalTimeMs.compareTo(a.totalTimeMs));
-
-    // Filter out very short sessions (< 1 second)
-    final meaningful = stats.where((s) => s.totalTimeMs > 1000).toList();
+    // The same sessions as the Today screen, so the two always agree.
+    final events = await AndroidUsageStatsService.getTodayEvents();
+    final byApp = <String, int>{};
+    for (final e in events) {
+      byApp[e.appName] = (byApp[e.appName] ?? 0) + e.durationMs;
+    }
+    final meaningful = [
+      for (final e in byApp.entries) (appName: e.key, totalTimeMs: e.value),
+    ]..sort((a, b) => b.totalTimeMs.compareTo(a.totalTimeMs));
 
     // Total screen time
     final totalMs = meaningful.fold<int>(0, (sum, s) => sum + s.totalTimeMs);
@@ -29,8 +29,6 @@ class HomeWidgetDataService {
     // Top app
     final topApp = meaningful.isNotEmpty ? meaningful.first.appName : 'No data';
 
-    // Session count (approx from events)
-    final events = await AndroidUsageStatsService.getTodayEvents();
     final sessionCount = events.length;
 
     // App count

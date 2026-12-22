@@ -1,5 +1,5 @@
 #define MyAppName "FocusTrack"
-#define MyAppVersion "1.1.1"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "FocusTrack"
 #define MyAppExeName "focustrack.exe"
 #define MyAppId "{{2DB8EA54-4A0D-4415-B4FD-365A80333F0F}"
@@ -17,7 +17,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=LICENSE.txt
 InfoBeforeFile=PRIVACY_POLICY.txt
 OutputDir=dist
-OutputBaseFilename=FocusTrack-Setup-{#MyAppVersion}
+; The same name every time, so the site's link always gets the newest.
+OutputBaseFilename=FocusTrack-Setup
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 WizardStyle=modern

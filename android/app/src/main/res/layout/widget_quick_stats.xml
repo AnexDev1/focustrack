@@ -21,14 +21,14 @@
             android:text="0m"
             android:textSize="20sp"
             android:textStyle="bold"
-            android:textColor="#6C63FF"
+            android:textColor="#FFFFFF"
             android:gravity="center" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Time"
             android:textSize="10sp"
-            android:textColor="#888888"
+            android:textColor="#E6FFFFFF"
             android:gravity="center" />
     </LinearLayout>
 
@@ -46,14 +46,14 @@
             android:text="0"
             android:textSize="20sp"
             android:textStyle="bold"
-            android:textColor="#00E676"
+            android:textColor="#FFFFFF"
             android:gravity="center" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Apps"
             android:textSize="10sp"
-            android:textColor="#888888"
+            android:textColor="#E6FFFFFF"
             android:gravity="center" />
     </LinearLayout>
 
@@ -71,14 +71,14 @@
             android:text="0"
             android:textSize="20sp"
             android:textStyle="bold"
-            android:textColor="#FF9800"
+            android:textColor="#FFFFFF"
             android:gravity="center" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Sessions"
             android:textSize="10sp"
-            android:textColor="#888888"
+            android:textColor="#E6FFFFFF"
             android:gravity="center" />
     </LinearLayout>
 
@@ -96,14 +96,14 @@
             android:text="0"
             android:textSize="20sp"
             android:textStyle="bold"
-            android:textColor="#E040FB"
+            android:textColor="#FFFFFF"
             android:gravity="center" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Focus"
             android:textSize="10sp"
-            android:textColor="#888888"
+            android:textColor="#E6FFFFFF"
             android:gravity="center" />
     </LinearLayout>
 

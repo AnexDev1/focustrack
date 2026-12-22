@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>Film encoder</title><script src="sound.js"></script><script>
+// Turns numbered frames and the soundtrack into an MP4 with Chrome's own encoders.
+const u8=(...a)=>new Uint8Array(a),cat=(...p)=>{p=p.flat(9).map(x=>typeof x==='string'?new TextEncoder().encode(x):x);const o=new Uint8Array(p.reduce((n,x)=>n+x.length,0));let i=0;for(const x of p){o.set(x,i);i+=x.length}return o};
+const n32=(...v)=>{const o=new Uint8Array(v.length*4),d=new DataView(o.buffer);v.forEach((x,i)=>d.setUint32(i*4,x));return o},n16=(...v)=>{const o=new Uint8Array(v.length*2),d=new DataView(o.buffer);v.forEach((x,i)=>d.setUint16(i*2,x));return o};
+const box=(t,...p)=>{const b=cat(...p);return cat(n32(b.length+8),t,b)},MAT=n32(65536,0,0,0,65536,0,0,0,0x40000000);
+function mp4(tracks){
+  const ftyp=box('ftyp','isom',n32(512),'isomiso2avc1mp41');let dur=Math.max(...tracks.map(t=>t.samples.length*t.delta/t.scale));
+  // Half a second of picture, then the sound for it, and so on.
+  const order=[];for(const t of tracks){const per=Math.round(t.scale/t.delta/2);for(let i=0;i<t.samples.length;i+=per)order.push({t,at:i/per,list:t.samples.slice(i,i+per)})}order.sort((a,b)=>a.at-b.at);
+  const build=(base)=>{let at=base;for(const t of tracks)t.off=[],t.per=[];for(const c of order){c.t.off.push(at);c.t.per.push(c.list.length);at+=c.list.reduce((n,s)=>n+s.data.length,0)}
+    const trak=(t,id)=>{const d=t.samples.length*t.delta,stsc=[];t.per.forEach((p,i)=>{if(p!==t.per[i-1])stsc.push(i+1,p,1)});
+      return box('trak',box('tkhd',n32(3,0,0,id,0,Math.round(d/t.scale*1000),0,0),n16(0,0,t.w?0:256,0),MAT,n32((t.w||0)*65536,(t.h||0)*65536)),
+      box('mdia',box('mdhd',n32(0,0,0,t.scale,d),n16(0x55c4,0)),box('hdlr',n32(0,0),t.w?'vide':'soun',n32(0,0,0),'FocusTrack\0'),
+      box('minf',t.w?box('vmhd',n32(1,0,0)):box('smhd',n32(0,0)),box('dinf',box('dref',n32(0,1),box('url ',n32(1)))),
+      box('stbl',box('stsd',n32(0,1),t.entry),box('stts',n32(0,1,t.samples.length,t.delta)),t.w?box('stss',n32(0,t.samples.filter(s=>s.key).length,...t.samples.flatMap((s,i)=>s.key?[i+1]:[]))):[],
+      box('stsc',n32(0,stsc.length/3,...stsc)),box('stsz',n32(0,0,t.samples.length,...t.samples.map(s=>s.data.length))),box('stco',n32(0,t.off.length,...t.off))))))};
+    return box('moov',box('mvhd',n32(0,0,0,1000,Math.round(dur*1000),65536),n16(256,0),n32(0,0),MAT,n32(0,0,0,0,0,0,tracks.length+1)),tracks.map((t,i)=>trak(t,i+1)))};
+  const size=build(0).length,head=ftyp.length+size+8,moov=build(head),body=cat(order.map(c=>c.list.map(s=>s.data)));
+  return cat(ftyp,moov,n32(body.length+8),'mdat',body)}
+async function encode({count,fps,w,h,cues,length,bitrate,scale=1}){
+  const W=Math.round(w*scale/2)*2,H=Math.round(h*scale/2)*2,samples=[];let desc,fail;
+  const take=l=>(c,m)=>{if(m?.decoderConfig?.description)l.desc=new Uint8Array(m.decoderConfig.description.slice?.(0)??m.decoderConfig.description);const d=new Uint8Array(c.byteLength);c.copyTo(d);l.push({data:d,key:c.type==='key',ts:c.timestamp})};
+  const enc=new VideoEncoder({output:take(samples),error:e=>fail=e});
+  enc.configure({codec:'avc1.64002a',width:W,height:H,bitrate,framerate:fps,latencyMode:'quality',avc:{format:'avc'}});
+  const cv=new OffscreenCanvas(W,H),x=cv.getContext('2d',{alpha:false});x.imageSmoothingQuality='high';
+  const get=i=>fetch(`/frame/${i}`).then(r=>r.blob()).then(createImageBitmap),ahead=[];
+  for(let i=0;i<count;i++){while(ahead.length<8&&i+ahead.length<count)ahead.push(get(i+ahead.length));const b=await ahead.shift();x.drawImage(b,0,0,W,H);b.close();
+    const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:i%(fps*2)===0});f.close();while(enc.encodeQueueSize>10)await new Promise(r=>setTimeout(r,2));if(fail)throw fail}
+  await enc.flush();for(let i=1;i<samples.length;i++)if(samples[i].ts<=samples[i-1].ts)throw Error('frames out of order');
+  const pcm=await makeSound(cues,length);let peak=0,sum=0;for(const v of pcm.getChannelData(0)){peak=Math.max(peak,Math.abs(v));sum+=v*v}
+  const snd=[],ae=new AudioEncoder({output:take(snd),error:e=>fail=e});ae.configure({codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:192000});
+  for(let i=0;i<pcm.length;i+=4800){const n=Math.min(4800,pcm.length-i),d=new Float32Array(n*2);for(const k of [0,1])d.set(pcm.getChannelData(k).subarray(i,i+n),k*n);const a=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(i/48000*1e6),data:d});ae.encode(a);a.close()}
+  await ae.flush();if(fail)throw fail;
+  const avc1=box('avc1',n32(0),n16(0,1),n32(0,0,0,0),n16(W,H),n32(0x480000,0x480000,0),n16(1),new Uint8Array(32),n16(24,65535),box('avcC',samples.desc));
+  const tag=(t,...p)=>{const b=cat(...p);return cat(u8(t,0x80,0x80,0x80,b.length),b)},asc=snd.desc;
+  const mp4a=box('mp4a',n32(0),n16(0,1),n32(0,0),n16(2,16,0,0),n32(48000*65536>>>0),box('esds',n32(0),tag(3,n16(0),u8(0),tag(4,u8(0x40,0x15,0,0,0),n32(192000,192000),tag(5,asc)),tag(6,u8(2)))));
+  const file=mp4([{samples,delta:256,scale:256*fps,w:W,h:H,entry:avc1},{samples:snd,delta:1024,scale:48000,entry:mp4a}]);
+  await fetch('/save',{method:'POST',body:file});return {frames:samples.length,mb:+(file.length/1e6).toFixed(1),peak:+peak.toFixed(2),rms:+Math.sqrt(sum/pcm.length).toFixed(3)}}
+// Reads a finished file back the way a player would.
+async function check(url,times){const v=document.createElement('video');v.muted=true;v.src=url;await new Promise((ok,no)=>{v.onloadeddata=ok;v.onerror=()=>no(Error(v.error.message))});const r={w:v.videoWidth,h:v.videoHeight,seconds:+v.duration.toFixed(2),light:[]};
+  const c=new OffscreenCanvas(64,36),x=c.getContext('2d');for(const t of times){v.currentTime=t;await new Promise(ok=>v.onseeked=ok);x.drawImage(v,0,0,64,36);const d=x.getImageData(0,0,64,36).data;r.light.push([d[4000],d[4001],d[4002]].join(' '))}
+  const a=await new AudioContext().decodeAudioData(await(await fetch(url)).arrayBuffer());r.audio=+a.duration.toFixed(2);return r}
+</script>

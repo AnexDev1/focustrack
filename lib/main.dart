@@ -1,52 +1,50 @@
 import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:focustrack/screens/dashboard_screen.dart';
-import 'package:focustrack/screens/mobile/mobile_shell.dart';
-import 'package:focustrack/providers/database_provider.dart';
-import 'package:focustrack/theme/app_theme.dart';
-
-// Home widget support (Android only)
-import 'package:focustrack/services/home_widget_data_service.dart';
+import 'package:focustrack/app/onboarding.dart';
+import 'package:focustrack/app/phone_settings.dart';
+import 'package:focustrack/app/shell.dart';
+import 'package:focustrack/design/theme.dart';
+import 'package:focustrack/providers/settings_provider.dart';
 import 'package:focustrack/services/android_usage_service.dart';
-import 'package:focustrack/services/notification_service.dart';
-import 'package:focustrack/services/app_limits_service.dart';
+import 'package:focustrack/services/home_widget_data_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Initialize notifications
-  await NotificationService.init();
+  final prefs = await SharedPreferences.getInstance();
 
   if (Platform.isAndroid) {
-    // Populate home widget data
     HomeWidgetDataService.updateWidgetData();
-
-    // Start foreground service for background tracking
-    AndroidUsageStatsService.startForegroundService();
-
-    // Start app limits monitoring
-    AppLimitsService().startMonitoring();
+    if (prefs.getBool(backgroundTrackingKey) ?? true) {
+      AndroidUsageStatsService.startForegroundService();
+    }
   }
 
-  runApp(const ProviderScope(child: MainApp()));
+  runApp(
+    ProviderScope(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      child: const FocusTrackApp(),
+    ),
+  );
 }
 
-class MainApp extends ConsumerWidget {
-  const MainApp({super.key});
+class FocusTrackApp extends ConsumerWidget {
+  const FocusTrackApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Initialize database
-    ref.watch(databaseInitializerProvider);
-
-    final isMobile = Platform.isAndroid || Platform.isIOS;
-
+    final font = Platform.isWindows ? 'Segoe UI Variable' : null;
     return MaterialApp(
       title: 'FocusTrack',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      home: isMobile ? const MobileShell() : const DashboardScreen(),
+      theme: buildTheme(Brightness.light, fontFamily: font),
+      darkTheme: buildTheme(Brightness.dark, fontFamily: font),
+      themeMode: ref.watch(settingsProvider.select((s) => s.theme)),
+      home: ref.watch(onboardedProvider)
+          ? const AppShell()
+          : const OnboardingScreen(),
     );
   }
 }

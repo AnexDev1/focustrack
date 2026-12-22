@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import android.app.NotificationManager
 import android.app.Activity
 import android.os.Build
@@ -22,11 +23,79 @@ import java.io.IOException
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.focustrack/usage_stats"
     private val SAVE_TEXT_FILE_REQUEST_CODE = 1002
+    private val HEALTH_REQUEST_CODE = 4710
     private var pendingSaveResult: MethodChannel.Result? = null
     private var pendingSaveContent: ByteArray? = null
 
+    private var healthAskedAt = 0L
+
+    /**
+     * Opens the screen for choosing what FocusTrack may read. From Android 14
+     * these are ordinary permissions; before, Health Connect is its own app.
+     * False when no screen could be opened.
+     */
+    private fun requestHealth(): Boolean = try {
+        val health = HealthReader(this)
+        val wanted = health.wanted()
+        when {
+            wanted == null -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(
+                "market://details?id=com.google.android.apps.healthdata"
+            )))
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+                @Suppress("DEPRECATION")
+                startActivityForResult(health.permissionScreen(wanted), HEALTH_REQUEST_CODE)
+            wanted.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } ->
+                manageHealth()
+            else -> {
+                healthAskedAt = SystemClock.elapsedRealtime()
+                requestPermissions(wanted.toTypedArray(), HEALTH_REQUEST_CODE)
+            }
+        }
+        true
+    } catch (e: Exception) {
+        android.util.Log.w("FocusTrack", "Health Connect did not open", e)
+        false
+    }
+
+    private fun manageHealth() {
+        startActivity(
+            Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS")
+                .putExtra(Intent.EXTRA_PACKAGE_NAME, packageName)
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // After two refusals Android answers at once and shows nothing.
+        if (requestCode == HEALTH_REQUEST_CODE &&
+            SystemClock.elapsedRealtime() - healthAskedAt < 700 &&
+            grantResults.any { it != PackageManager.PERMISSION_GRANTED }
+        ) {
+            try {
+                manageHealth()
+            } catch (e: Exception) {
+                android.util.Log.w("FocusTrack", "Health Connect did not open", e)
+            }
+        }
+    }
+
+    /** Runs slow reads off the main thread. */
+    private fun background(result: MethodChannel.Result, work: () -> Any?) {
+        Thread {
+            val value = try {
+                work()
+            } catch (_: Exception) {
+                null
+            }
+            runOnUiThread { result.success(value) }
+        }.start()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        BlockerChannel(this, flutterEngine.dartExecutor.binaryMessenger)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -66,6 +135,26 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(true)
                 }
+                "syncStatus" -> {
+                    result.success(
+                        mapOf("state" to LiveSync.state, "pc" to LiveSync.pc) + PcUsage.status(this)
+                    )
+                }
+                "nextPcDay" -> result.success(PcUsage.next(this))
+                "pcDayDone" -> {
+                    PcUsage.done(
+                        this,
+                        call.argument<Number>("from")!!.toLong(),
+                        call.argument<Number>("at")!!.toLong(),
+                    )
+                    result.success(true)
+                }
+                "restartSync" -> {
+                    // Closing the old connection is network work.
+                    Thread { LiveSync.restart() }.start()
+                    TrackingForegroundService.start(this)
+                    result.success(true)
+                }
                 "startForegroundService" -> {
                     TrackingForegroundService.start(this)
                     result.success(true)
@@ -80,10 +169,24 @@ class MainActivity : FlutterActivity() {
                     val stats = getUsageStats(startTime, endTime)
                     result.success(stats)
                 }
-                "getTodayUsageEvents" -> {
-                    val events = getTodayUsageEvents()
-                    result.success(events)
+                "usageDay" -> background(result) {
+                    val from = call.argument<Long>("from")!!
+                    val to = call.argument<Long>("to")!!
+                    val usage = PhoneUsage(this)
+                    if (usage.allowed()) usage.day(from, to).toString() else null
                 }
+                "usageWeeks" -> background(result) {
+                    PhoneUsage(this).weeks(
+                        call.argument<Long>("from")!!, call.argument<Long>("to")!!
+                    ).toString()
+                }
+                "healthStatus" -> background(result) { HealthReader(this).status() }
+                "healthDay" -> background(result) {
+                    HealthReader(this).day(
+                        call.argument<Long>("from")!!, call.argument<Long>("to")!!
+                    )?.toString()
+                }
+                "requestHealth" -> result.success(requestHealth())
                 "getAppDisplayName" -> {
                     val packageName = call.argument<String>("packageName") ?: ""
                     result.success(getAppLabel(packageName))
@@ -130,20 +233,6 @@ class MainActivity : FlutterActivity() {
                         }
                         startActivityForResult(intent, SAVE_TEXT_FILE_REQUEST_CODE)
                     }
-                }
-                "startAppBlocker" -> {
-                    val blockedApps = call.argument<List<String>>("blockedApps") ?: emptyList()
-                    AppBlockerService.start(this, blockedApps)
-                    result.success(true)
-                }
-                "stopAppBlocker" -> {
-                    AppBlockerService.stop(this)
-                    result.success(true)
-                }
-                "updateBlockedApps" -> {
-                    val blockedApps = call.argument<List<String>>("blockedApps") ?: emptyList()
-                    AppBlockerService.updateBlockedApps(blockedApps)
-                    result.success(true)
                 }
                 else -> result.notImplemented()
             }
@@ -214,91 +303,6 @@ class MainActivity : FlutterActivity() {
                     "lastTimeStamp" to stat.lastTimeStamp
                 )
             }
-    }
-
-    private fun getTodayUsageEvents(): List<Map<String, Any>> {
-        if (!hasUsageStatsPermission()) return emptyList()
-
-        val usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val calendar = java.util.Calendar.getInstance()
-        val endTime = calendar.timeInMillis
-        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
-        calendar.set(java.util.Calendar.MINUTE, 0)
-        calendar.set(java.util.Calendar.SECOND, 0)
-        calendar.set(java.util.Calendar.MILLISECOND, 0)
-        val startTime = calendar.timeInMillis
-
-        // Get authoritative total times from UsageStats API (ground truth)
-        val usageStatsTotals = usageStatsManager
-            .queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startTime, endTime)
-            .filter { it.totalTimeInForeground > 0 }
-            .associateBy { it.packageName }
-
-        val events = usageStatsManager.queryEvents(startTime, endTime)
-        val result = mutableListOf<Map<String, Any>>()
-        val event = UsageEvents.Event()
-        val seenSessions = mutableMapOf<String, Long>() // packageName -> RESUMED timestamp
-
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            // Skip our own app
-            if (event.packageName.contains("focustrack")) continue
-            when (event.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> {
-                    seenSessions[event.packageName] = event.timeStamp
-                }
-                UsageEvents.Event.ACTIVITY_PAUSED -> {
-                    val startTs = seenSessions.remove(event.packageName)
-                    if (startTs != null) {
-                        val duration = event.timeStamp - startTs
-                        if (duration > 1000) { // ignore sub-second sessions
-                            result.add(mapOf(
-                                "packageName" to event.packageName,
-                                "appName" to getAppLabel(event.packageName),
-                                "startTime" to startTs,
-                                "endTime" to event.timeStamp,
-                                "durationMs" to duration
-                            ))
-                        }
-                    }
-                }
-            }
-        }
-
-        // Handle still-open sessions (app is currently in foreground, no PAUSED yet)
-        val now = System.currentTimeMillis()
-        // Sum up durations already recorded for each package from RESUME/PAUSE pairs
-        val recordedDurations = mutableMapOf<String, Long>()
-        for (entry in result) {
-            val pkg = entry["packageName"] as String
-            val dur = entry["durationMs"] as Long
-            recordedDurations[pkg] = (recordedDurations[pkg] ?: 0L) + dur
-        }
-
-        for ((pkg, startTs) in seenSessions) {
-            val rawDuration = now - startTs
-            if (rawDuration <= 1000) continue
-
-            // Cross-check: the still-open duration cannot exceed what UsageStats reports
-            // as total foreground time. This catches phantom "ghost" RESUMED events.
-            val totalFromStats = usageStatsTotals[pkg]?.totalTimeInForeground ?: Long.MAX_VALUE
-            val alreadyRecorded = recordedDurations[pkg] ?: 0L
-            // Remaining budget from UsageStats total minus already-recorded sessions
-            val remainingBudget = totalFromStats - alreadyRecorded
-            val cappedDuration = minOf(rawDuration, maxOf(remainingBudget, 0L))
-
-            if (cappedDuration > 1000) {
-                result.add(mapOf(
-                    "packageName" to pkg,
-                    "appName" to getAppLabel(pkg),
-                    "startTime" to startTs,
-                    "endTime" to now,
-                    "durationMs" to cappedDuration
-                ))
-            }
-        }
-
-        return result
     }
 
     private fun getAppLabel(packageName: String): String {

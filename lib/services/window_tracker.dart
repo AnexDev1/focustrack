@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io' show File, Link, Platform, Process;
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 class WindowInfo {
   final String appName;
@@ -12,6 +13,12 @@ class WindowInfo {
   final String? windowInstance;
   final int processId;
 
+  /// The window itself (HWND), on Windows.
+  final int handle;
+
+  /// True for the lock screen, sign-in screen and screensavers.
+  final bool isLockScreen;
+
   WindowInfo({
     required this.appName,
     required this.executableName,
@@ -20,12 +27,17 @@ class WindowInfo {
     this.windowClass,
     this.windowInstance,
     required this.processId,
+    this.handle = 0,
+    this.isLockScreen = false,
   });
 }
 
 abstract class WindowTracker {
   WindowInfo? getActiveWindow();
   int getIdleTimeMs();
+
+  /// Whether [window]'s app is producing sound right now.
+  bool isPlayingMedia(WindowInfo window);
 }
 
 // ---------------------------------------------------------------------------
@@ -43,6 +55,7 @@ final class _LastInputInfo extends Struct {
 // Known process‑name → friendly display‑name map
 // ---------------------------------------------------------------------------
 const _processDisplayNames = <String, String>{
+  'focustrack': 'FocusTrack',
   // Browsers
   'chrome': 'Google Chrome',
   'googlechrome': 'Google Chrome',
@@ -182,6 +195,42 @@ const _processDisplayNames = <String, String>{
   'orginkscapeInkscape': 'Inkscape',
 };
 
+final Map<String, String> _knownNamesById = {
+  for (final e in _processDisplayNames.entries)
+    _normalizeAppIdentifier(e.key): e.value,
+};
+
+/// Lock screen, sign-in screen and similar: nobody is working in these.
+const _lockProcesses = <String>{'lockapp', 'logonui'};
+
+/// Windows shell surfaces that take focus briefly on the way to another app.
+const _overlayProcesses = <String>{
+  'searchhost',
+  'searchapp',
+  'startmenuexperiencehost',
+  'shellexperiencehost',
+  'shellhost',
+  'textinputhost',
+  // Open and save dialogs, permission prompts and embedded pages belong to
+  // the app that shows them.
+  'pickerhost',
+  'consent',
+  'credentialuibroker',
+  'msedgewebview2',
+};
+
+const _overlayWindowClasses = <String>{
+  'Shell_TrayWnd',
+  'Shell_SecondaryTrayWnd',
+  'XamlExplorerHostIslandWindow',
+  'MultitaskingViewFrame',
+  'ForegroundStaging',
+  'TaskSwitcherWnd',
+};
+
+/// Leaving music on while away from the PC isn't screen time.
+const _musicPlayers = <String>{'spotify', 'foobar2000', 'applemusic', 'itunes'};
+
 /// Processes whose own name is meaningless – use the window title instead.
 const _genericProcesses = <String>{
   'applicationframehost', // UWP / Store apps
@@ -193,8 +242,6 @@ const _genericProcesses = <String>{
   'node',
   'wscript',
   'cscript',
-  'shellexperiencehost',
-  'searchhost',
   'flatpak',
   'bwrap',
   'snap',
@@ -219,10 +266,15 @@ const _titleFragmentDisplayNames = <String, String>{
 // ---------------------------------------------------------------------------
 // Resolve a human-readable app name from exe name + window title
 // ---------------------------------------------------------------------------
-String _resolveAppName(
+///
+/// The window title is only consulted when the process itself says nothing
+/// useful, otherwise a document called "Discord notes" would rename its editor.
+@visibleForTesting
+String resolveAppName(
   String executableName,
   String? windowTitle, {
   String? executablePath,
+  String? fileDescription,
   String? windowClass,
   String? windowInstance,
   String? trackerAppName,
@@ -233,29 +285,33 @@ String _resolveAppName(
     windowClass,
     windowInstance,
     trackerAppName,
-    ..._extractTitleCandidates(windowTitle),
   ]);
   if (knownName != null) return knownName;
 
-  final titleKnownName = _lookupTitleFragmentDisplayName(windowTitle);
-  if (titleKnownName != null) return titleKnownName;
+  final hasExe = executableName.isNotEmpty && executableName != 'Unknown';
+  final isGeneric = _genericProcesses.any(
+    (name) =>
+        _normalizeAppIdentifier(name) ==
+        _normalizeAppIdentifier(executableName),
+  );
 
-  final normalizedExe = _normalizeAppIdentifier(executableName);
-
-  if (_genericProcesses.any(
-        (processName) => _normalizeAppIdentifier(processName) == normalizedExe,
-      ) &&
-      windowTitle != null &&
-      windowTitle.isNotEmpty) {
-    final parsed = _extractAppNameFromTitle(windowTitle);
-    final parsedKnown = _lookupKnownDisplayName([parsed]);
-    if (parsedKnown != null) return parsedKnown;
+  if (!hasExe || isGeneric) {
+    final fromTitle =
+        _lookupKnownDisplayName(_extractTitleCandidates(windowTitle)) ??
+        _lookupTitleFragmentDisplayName(windowTitle);
+    if (fromTitle != null) return fromTitle;
+    final parsed = windowTitle == null
+        ? null
+        : _extractAppNameFromTitle(windowTitle);
     if (parsed != null) return parsed;
   }
 
-  if (executableName.isNotEmpty && executableName != 'Unknown') {
-    return _prettifyName(executableName);
+  final description = fileDescription?.trim() ?? '';
+  if (description.isNotEmpty && description.length <= 40 && !isGeneric) {
+    return description;
   }
+
+  if (hasExe) return _prettifyName(executableName);
 
   if (windowClass != null && windowClass.isNotEmpty) {
     return _prettifyName(windowClass);
@@ -267,9 +323,7 @@ String _resolveAppName(
     return _prettifyName(trackerAppName);
   }
 
-  if (windowTitle != null && windowTitle.isNotEmpty) {
-    return _extractAppNameFromTitle(windowTitle) ?? windowTitle;
-  }
+  if (windowTitle != null && windowTitle.isNotEmpty) return windowTitle;
 
   return 'Unknown';
 }
@@ -282,33 +336,29 @@ String _normalizeAppIdentifier(String? value) {
 String? _lookupKnownDisplayName(Iterable<String?> candidates) {
   for (final candidate in candidates) {
     final normalized = _normalizeAppIdentifier(candidate);
-    if (normalized.isEmpty) continue;
-    for (final entry in _processDisplayNames.entries) {
-      if (_normalizeAppIdentifier(entry.key) == normalized) {
-        return entry.value;
-      }
-    }
+    final known = _knownNamesById[normalized];
+    if (known != null) return known;
   }
   return null;
 }
 
 String? _basenameWithoutExtension(String? path) {
   if (path == null || path.isEmpty) return null;
-  final fileName = path.split('/').last;
+  final fileName = path.split(RegExp(r'[/\\]')).last;
   return fileName.replaceAll(
     RegExp(r'\.(exe|desktop)$', caseSensitive: false),
     '',
   );
 }
 
+/// Titles read "document - app", so the app is the last part.
 String? _extractAppNameFromTitle(String title) {
-  final candidates = _extractTitleCandidates(title);
-  for (final candidate in candidates) {
-    if (candidate != title && candidate.trim().isNotEmpty) {
-      return candidate.trim();
-    }
-  }
-  return null;
+  final parts = title
+      .split(RegExp(r'\s+(?:-|\||—|–|•|·|::)\s+'))
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .toList();
+  return parts.length > 1 ? parts.last : null;
 }
 
 List<String> _extractTitleCandidates(String? title) {
@@ -391,6 +441,21 @@ class WindowTrackerImpl implements WindowTracker {
         'GetForegroundWindow',
       );
 
+  static final _getTopWindow = _user32
+      ?.lookupFunction<IntPtr Function(IntPtr), int Function(int)>(
+        'GetTopWindow',
+      );
+
+  static final _getWindow = _user32
+      ?.lookupFunction<IntPtr Function(IntPtr, Uint32), int Function(int, int)>(
+        'GetWindow',
+      );
+
+  static final _isWindowVisible = _user32
+      ?.lookupFunction<Int32 Function(IntPtr), int Function(int)>(
+        'IsWindowVisible',
+      );
+
   static final _getWindowText = _user32
       ?.lookupFunction<
         Int32 Function(IntPtr, Pointer<Uint16>, Int32),
@@ -429,6 +494,65 @@ class WindowTrackerImpl implements WindowTracker {
   static final _getTickCount = _kernel32
       ?.lookupFunction<Uint32 Function(), int Function()>('GetTickCount');
 
+  static final _getClassName = _user32
+      ?.lookupFunction<
+        Int32 Function(IntPtr, Pointer<Uint16>, Int32),
+        int Function(int, Pointer<Uint16>, int)
+      >('GetClassNameW');
+
+  static final _findWindowEx = _user32
+      ?.lookupFunction<
+        IntPtr Function(IntPtr, IntPtr, Pointer<Utf16>, Pointer<Utf16>),
+        int Function(int, int, Pointer<Utf16>, Pointer<Utf16>)
+      >('FindWindowExW');
+
+  static final _version = Platform.isWindows
+      ? DynamicLibrary.open('version.dll')
+      : null;
+
+  static final _getFileVersionInfoSize = _version
+      ?.lookupFunction<
+        Uint32 Function(Pointer<Utf16>, Pointer<Uint32>),
+        int Function(Pointer<Utf16>, Pointer<Uint32>)
+      >('GetFileVersionInfoSizeW');
+
+  static final _getFileVersionInfo = _version
+      ?.lookupFunction<
+        Int32 Function(Pointer<Utf16>, Uint32, Uint32, Pointer<Void>),
+        int Function(Pointer<Utf16>, int, int, Pointer<Void>)
+      >('GetFileVersionInfoW');
+
+  static final _verQueryValue = _version
+      ?.lookupFunction<
+        Int32 Function(
+          Pointer<Void>,
+          Pointer<Utf16>,
+          Pointer<Pointer<Void>>,
+          Pointer<Uint32>,
+        ),
+        int Function(
+          Pointer<Void>,
+          Pointer<Utf16>,
+          Pointer<Pointer<Void>>,
+          Pointer<Uint32>,
+        )
+      >('VerQueryValueW');
+
+  /// Exported by windows/runner/media_probe.cpp; missing under `flutter test`.
+  static final int Function(Pointer<Utf16>)? _isPlayingAudio = () {
+    if (!Platform.isWindows) return null;
+    try {
+      return DynamicLibrary.executable().lookupFunction<
+        Int32 Function(Pointer<Utf16>),
+        int Function(Pointer<Utf16>)
+      >('FocusTrackIsPlayingAudio');
+    } catch (_) {
+      return null;
+    }
+  }();
+
+  static final _descriptions = <String, String?>{};
+
   // -- Public API -----------------------------------------------------------
   @override
   WindowInfo? getActiveWindow() {
@@ -445,80 +569,187 @@ class WindowTrackerImpl implements WindowTracker {
     return 0;
   }
 
+  @override
+  bool isPlayingMedia(WindowInfo window) {
+    final path = window.executablePath;
+    final probe = _isPlayingAudio;
+    if (path == null || probe == null) return false;
+    if (_musicPlayers.contains(
+      _normalizeAppIdentifier(window.executableName),
+    )) {
+      return false;
+    }
+    return using((arena) => probe(path.toNativeUtf16(allocator: arena)) != 0);
+  }
+
   // -- Windows --------------------------------------------------------------
+
+  /// Null means nothing the user is working in has focus, for example while
+  /// the Start menu or Alt+Tab is open.
   WindowInfo? _getActiveWindowWindows() {
     try {
-      final hwnd = _getForegroundWindow!();
-      if (hwnd == 0) return null;
-
-      // Window title
-      final titleBuf = calloc<Uint16>(512);
-      String? windowTitle;
-      try {
-        final len = _getWindowText!(hwnd, titleBuf, 512);
-        windowTitle = len > 0
-            ? String.fromCharCodes(titleBuf.asTypedList(len))
-            : null;
-      } finally {
-        calloc.free(titleBuf);
-      }
-      if (windowTitle == null || windowTitle.isEmpty) return null;
-
-      // Process ID
-      final pidPtr = calloc<Uint32>();
-      int pid;
-      try {
-        _getWindowThreadProcessId!(hwnd, pidPtr);
-        pid = pidPtr.value;
-      } finally {
-        calloc.free(pidPtr);
-      }
-      if (pid == 0) return null;
-
-      // Executable path
-      String executableName = 'Unknown';
-      String? executablePath;
-
-      const processQueryLimitedInfo =
-          0x1000; // PROCESS_QUERY_LIMITED_INFORMATION
-      final hProcess = _openProcess!(processQueryLimitedInfo, 0, pid);
-      if (hProcess != 0) {
-        final exeBuf = calloc<Uint16>(1024);
-        final sizePtr = calloc<Uint32>();
-        try {
-          sizePtr.value = 1024;
-          if (_queryFullProcessImageName!(hProcess, 0, exeBuf, sizePtr) != 0) {
-            final pathLen = sizePtr.value;
-            executablePath = String.fromCharCodes(exeBuf.asTypedList(pathLen));
-            final fileName = executablePath.split(RegExp(r'[/\\]')).last;
-            executableName = fileName.replaceAll(
-              RegExp(r'\.exe$', caseSensitive: false),
-              '',
-            );
-          }
-        } finally {
-          calloc.free(exeBuf);
-          calloc.free(sizePtr);
-          _closeHandle!(hProcess);
-        }
-      }
-
-      final displayName = _resolveAppName(
-        executableName,
-        windowTitle,
-        executablePath: executablePath,
-      );
-
-      return WindowInfo(
-        appName: displayName,
-        executableName: executableName,
-        windowTitle: windowTitle,
-        executablePath: executablePath,
-        processId: pid,
-      );
+      return _describe(_getForegroundWindow!());
     } catch (_) {
       return null;
     }
+  }
+
+  /// Apps with a window open right now, by name, with the path of each.
+  Map<String, String> openApps() {
+    final apps = <String, String>{};
+    if (!Platform.isWindows) return apps;
+    try {
+      const next = 2, owner = 4; // GW_HWNDNEXT, GW_OWNER
+      for (
+        var hwnd = _getTopWindow!(0);
+        hwnd != 0;
+        hwnd = _getWindow!(hwnd, next)
+      ) {
+        if (_isWindowVisible!(hwnd) == 0 || _getWindow!(hwnd, owner) != 0) {
+          continue;
+        }
+        final window = _describe(hwnd);
+        final path = window?.executablePath;
+        if (path == null || (window!.windowTitle ?? '').isEmpty) continue;
+        if (window.isLockScreen || window.appName == 'Desktop') continue;
+        apps[window.appName] = path;
+      }
+    } catch (_) {
+      // Whatever was found so far is still right.
+    }
+    return apps;
+  }
+
+  WindowInfo? _describe(int hwnd) {
+    if (hwnd == 0) return null;
+
+    final windowClass = _readText(hwnd, _getClassName!);
+    if (_overlayWindowClasses.contains(windowClass)) return null;
+
+    var pid = _processIdOf(hwnd);
+    if (pid == 0) return null;
+    var path = _processPath(pid);
+
+    // Store apps are drawn inside a shared host process. The real app owns
+    // the CoreWindow child.
+    if (_exeName(path).toLowerCase() == 'applicationframehost') {
+      final child = using(
+        (arena) => _findWindowEx!(
+          hwnd,
+          0,
+          'Windows.UI.Core.CoreWindow'.toNativeUtf16(allocator: arena),
+          nullptr,
+        ),
+      );
+      final childPid = child == 0 ? 0 : _processIdOf(child);
+      if (childPid != 0) {
+        pid = childPid;
+        path = _processPath(childPid) ?? path;
+      }
+    }
+
+    final executableName = _exeName(path);
+    final exeId = executableName.toLowerCase();
+    if (_overlayProcesses.contains(exeId)) return null;
+
+    // Full-screen games often have no title, so an empty one is fine.
+    final title = _readText(hwnd, _getWindowText!);
+    final isDesktop = windowClass == 'Progman' || windowClass == 'WorkerW';
+
+    return WindowInfo(
+      appName: isDesktop
+          ? 'Desktop'
+          : resolveAppName(
+              executableName,
+              title,
+              executablePath: path,
+              fileDescription: _fileDescription(path),
+            ),
+      executableName: executableName,
+      windowTitle: title,
+      executablePath: path,
+      windowClass: windowClass,
+      processId: pid,
+      handle: hwnd,
+      isLockScreen:
+          _lockProcesses.contains(exeId) ||
+          (path?.toLowerCase().endsWith('.scr') ?? false),
+    );
+  }
+
+  static String? _readText(
+    int hwnd,
+    int Function(int, Pointer<Uint16>, int) read,
+  ) => using((arena) {
+    final buffer = arena<Uint16>(512);
+    final length = read(hwnd, buffer, 512);
+    return length > 0 ? String.fromCharCodes(buffer.asTypedList(length)) : null;
+  });
+
+  static int _processIdOf(int hwnd) => using((arena) {
+    final pid = arena<Uint32>();
+    _getWindowThreadProcessId!(hwnd, pid);
+    return pid.value;
+  });
+
+  static String? _processPath(int pid) {
+    const processQueryLimitedInfo = 0x1000;
+    final process = _openProcess!(processQueryLimitedInfo, 0, pid);
+    if (process == 0) return null;
+    try {
+      return using((arena) {
+        final buffer = arena<Uint16>(1024);
+        final size = arena<Uint32>()..value = 1024;
+        if (_queryFullProcessImageName!(process, 0, buffer, size) == 0) {
+          return null;
+        }
+        return String.fromCharCodes(buffer.asTypedList(size.value));
+      });
+    } finally {
+      _closeHandle!(process);
+    }
+  }
+
+  static String _exeName(String? path) =>
+      _basenameWithoutExtension(path) ?? 'Unknown';
+
+  /// The product name an executable gives itself, e.g. "Paint 3D".
+  static String? _fileDescription(String? path) {
+    if (path == null) return null;
+    return _descriptions.putIfAbsent(path, () {
+      try {
+        return using((arena) {
+          final file = path.toNativeUtf16(allocator: arena);
+          final size = _getFileVersionInfoSize!(file, nullptr);
+          if (size == 0) return null;
+          final data = arena<Uint8>(size).cast<Void>();
+          if (_getFileVersionInfo!(file, 0, size, data) == 0) return null;
+
+          final value = arena<Pointer<Void>>();
+          final length = arena<Uint32>();
+          bool query(String key) =>
+              _verQueryValue!(
+                    data,
+                    key.toNativeUtf16(allocator: arena),
+                    value,
+                    length,
+                  ) !=
+                  0 &&
+              length.value > 0;
+
+          if (!query(r'\VarFileInfo\Translation')) return null;
+          final codes = value.value.cast<Uint16>();
+          String hex(int v) => v.toRadixString(16).padLeft(4, '0');
+          final block = '${hex(codes[0])}${hex(codes[1])}';
+          if (!query('\\StringFileInfo\\$block\\FileDescription')) {
+            return null;
+          }
+          return value.value.cast<Utf16>().toDartString().trim();
+        });
+      } catch (_) {
+        return null;
+      }
+    });
   }
 
   int _getIdleTimeWindows() {
@@ -611,7 +842,7 @@ class WindowTrackerImpl implements WindowTracker {
         exeName = trackerAppName;
       }
 
-      final displayName = _resolveAppName(
+      final displayName = resolveAppName(
         exeName,
         windowTitle,
         executablePath: executablePath,
@@ -736,7 +967,7 @@ class WindowTrackerImpl implements WindowTracker {
       ]);
       final windowTitle = titleResult.stdout.toString().trim();
 
-      final displayName = _resolveAppName(exeName, windowTitle);
+      final displayName = resolveAppName(exeName, windowTitle);
 
       return WindowInfo(
         appName: displayName,

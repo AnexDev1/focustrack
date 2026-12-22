@@ -1,75 +1,77 @@
 import 'dart:async';
 import 'dart:io' show Platform;
-import 'package:focustrack/services/window_tracker.dart';
-import 'package:focustrack/providers/app_usage_provider.dart';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:focustrack/providers/app_usage_provider.dart';
+import 'package:focustrack/providers/database_provider.dart';
+import 'package:focustrack/services/tracking_engine.dart';
+import 'package:focustrack/services/window_tracker.dart';
 
+/// Drives the [TrackingEngine] on a timer.
 class AppUsageService {
-  final WindowTracker _windowTracker;
-  final AppUsageNotifier _notifier;
+  final Future<TrackingEngine> Function() _createEngine;
+  TrackingEngine? _engine;
   Timer? _timer;
-  WindowInfo? _lastWindow;
-  bool _checking = false;
-  int _idleThresholdMs = 30000; // 30 seconds
 
-  AppUsageService(this._windowTracker, this._notifier);
+  /// All engine calls run one after another through this.
+  Future<void> _pending = Future.value();
+  bool _ticking = false;
 
-  void startTracking() {
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 2), _checkActiveWindow);
-  }
+  AppUsageService(this._createEngine);
 
-  Future<void> stopTracking() async {
+  Future<void> startTracking() => _enqueue(() async {
+    if (_timer != null) return;
+    if (_engine == null) {
+      final engine = await _createEngine();
+      await engine.recover();
+      _engine = engine;
+    }
+    // Windows is polled in-process; other platforms launch helper commands.
+    _timer = Timer.periodic(
+      Duration(seconds: Platform.isWindows ? 1 : 2),
+      (_) => _tick(),
+    );
+    await _engine!.tick();
+  });
+
+  Future<void> stopTracking() {
     _timer?.cancel();
     _timer = null;
-    await _notifier.stopTracking();
-    _lastWindow = null;
+    return _enqueue(() async => _engine?.stop());
   }
 
-  void _checkActiveWindow(Timer timer) async {
-    if (_checking) return;
-    _checking = true;
-    try {
-      final idleTime = _windowTracker.getIdleTimeMs();
-
-      if (idleTime > _idleThresholdMs) {
-        _notifier.addIdleTime(2000); // matches 2-second timer interval
-        return;
-      }
-
-      final activeWindow = _windowTracker.getActiveWindow();
-      _notifier.setDetectedApp(activeWindow?.appName);
-      if (activeWindow == null) return;
-
-      // Compare by executable name so tab/title changes don't start new sessions
-      final isSameApp =
-          _lastWindow != null &&
-          _lastWindow!.executableName == activeWindow.executableName;
-
-      if (!isSameApp) {
-        await _notifier.stopTracking();
-        await _notifier.startTracking(
-          activeWindow.appName,
-          activeWindow.windowTitle,
-        );
-        _lastWindow = activeWindow;
-      }
-    } catch (_) {
-      // Swallow errors to keep the timer alive
-    } finally {
-      _checking = false;
-    }
+  void _tick() {
+    if (_ticking) return;
+    _ticking = true;
+    _enqueue(() async {
+      if (_timer != null) await _engine?.tick();
+    }).whenComplete(() => _ticking = false);
   }
 
-  void setIdleThreshold(int seconds) {
-    _idleThresholdMs = seconds * 1000;
+  Future<void> _enqueue(Future<void> Function() action) {
+    return _pending = _pending.then((_) => action()).catchError((
+      Object error,
+      StackTrace stack,
+    ) {
+      // One failed sample must not end tracking for the day.
+      debugPrint('Tracking error: $error\n$stack');
+    });
   }
 }
 
-// Provider for the service (desktop only – on Android, tracking is handled by MobileUsageSyncService)
+/// Desktop only. On Android, MobileUsageSyncService handles tracking.
 final appUsageServiceProvider = Provider<AppUsageService?>((ref) {
   if (Platform.isAndroid || Platform.isIOS) return null;
-  final windowTracker = WindowTrackerImpl();
-  final notifier = ref.watch(appUsageNotifierProvider.notifier);
-  return AppUsageService(windowTracker, notifier);
+  final service = AppUsageService(() async {
+    final database = await ref.read(databaseInitializerProvider.future);
+    return TrackingEngine(
+      db: database,
+      tracker: WindowTrackerImpl(),
+      onSnapshot: ref.read(appUsageNotifierProvider.notifier).update,
+      onDataChanged: () => ref.read(usageRevisionProvider.notifier).state++,
+    );
+  });
+  ref.onDispose(service.stopTracking);
+  return service;
 });

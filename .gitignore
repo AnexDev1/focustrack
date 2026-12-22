@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Goes on the releases page, not in here
+/installer/dist/FocusTrack-Setup.exe

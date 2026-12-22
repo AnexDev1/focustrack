@@ -12,7 +12,7 @@
         android:layout_height="wrap_content"
         android:text="Focus"
         android:textSize="11sp"
-        android:textColor="#888888"
+        android:textColor="#E6FFFFFF"
         android:gravity="center" />
 
     <TextView
@@ -22,7 +22,7 @@
         android:text="0"
         android:textSize="42sp"
         android:textStyle="bold"
-        android:textColor="#00E676"
+        android:textColor="#FFFFFF"
         android:gravity="center" />
 
     <TextView
@@ -31,7 +31,7 @@
         android:layout_height="wrap_content"
         android:text="--"
         android:textSize="12sp"
-        android:textColor="#AAAAAA"
+        android:textColor="#E6FFFFFF"
         android:gravity="center" />
 
 </LinearLayout>

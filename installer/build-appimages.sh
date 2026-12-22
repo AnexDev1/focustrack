@@ -47,7 +47,7 @@ Categories=Utility;
 EOF
 
 # copy icon
-cp lib/assets/target.png "$appdir/focustrack.png"  # adjust path to icon
+cp assets/logo.png "$appdir/focustrack.png"
 
 # run linuxdeploy to generate AppImage
 chmod +x "$appdir/usr/bin/focustrack"

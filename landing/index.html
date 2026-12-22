@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FocusTrack: see where your time goes</title>
+<meta name="description" content="Screen time, sleep, steps and an app blocker your friend holds the password to. For Windows and Android. Everything stays on your devices.">
+<meta name="theme-color" content="#3046c9">
+<meta property="og:title" content="FocusTrack">
+<meta property="og:description" content="See where your time goes, then block what takes it. For Windows and Android.">
+<meta property="og:image" content="img/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <a class="brand" href="#top"><img src="img/icon.svg" alt="" width="34" height="34">FocusTrack</a>
+  <nav aria-label="Main">
+    <a href="#day">Your day</a><a href="#blocker">Blocker</a><a href="#sync">Phone and PC</a><a href="#health">Health</a><a href="#questions">Questions</a>
+  </nav>
+  <a class="btn small" href="#download">Download</a>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="copy">
+    <h1>See where your time goes, then block what takes it.</h1>
+    <p>FocusTrack counts every app on your PC and your phone, puts sleep and steps beside them, and locks the ones you can't stay out of.</p>
+    <div class="row">
+      <a class="btn light" href="https://github.com/AnexDev1/Focustrack-release/releases/latest/download/FocusTrack-Setup.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.6 10.4 4.500V11.500H3zM11.500 4.300 21 3v8.500h-9.500zM3 12.500h7.400v7L3 18.400zM11.500 12.500H21V21l-9.500-1.300z"/></svg>Get it for Windows</a>
+      <a class="btn glass" href="https://github.com/AnexDev1/Focustrack-release/releases/latest/download/FocusTrack.apk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 8.800a6.600 6.600 0 0 1 9 0l1.500-2.500.9.500-1.600 2.800A7.600 7.600 0 0 1 20.500 16h-17a7.600 7.600 0 0 1 3.200-6.400L5.100 6.800l.9-.5zM8.300 13.200a.9.9 0 1 0 0-1.800.9.9 0 0 0 0 1.800m7.400 0a.9.9 0 1 0 0-1.800.9.9 0 0 0 0 1.800"/></svg>Get it for Android</a>
+    </div>
+    <p class="fine">Free. No account. Nothing leaves your devices.</p>
+  </div>
+  <div class="stage">
+    <figure class="pc"><picture><source srcset="img/pc-dark-today.webp" media="(prefers-color-scheme:dark)"><img src="img/pc-light-today.webp" width="1360" height="850" alt="FocusTrack on a PC: 5 hours 21 minutes of screen time today, with the most used apps, sleep, steps, breaks and blocker beside it."></picture></figure>
+    <figure class="phone"><picture><source srcset="img/phone-dark-today.webp" media="(prefers-color-scheme:dark)"><img src="img/phone-light-today.webp" width="1014" height="2194" alt="FocusTrack on a phone: 2 hours 16 minutes of screen time today, 8 hours 37 minutes of sleep and 8,246 steps."></picture></figure>
+  </div>
+</section>
+
+<section class="band" id="day">
+  <h2>Your whole day on one screen</h2>
+  <p class="lead">Five cards answer five questions. Tap any of them for the full story.</p>
+  <div class="tiles">
+    <article class="tile time wide"><img src="img/art-clock.webp" alt="" loading="lazy"><h3>Screen time</h3><p class="big">Every app, every hour</p><p>See which app had you, when, and for how long. Tap an hour to see what was in it. Leaving a window open while you make lunch doesn't count.</p></article>
+    <article class="tile sleep"><img src="img/art-moon.webp" alt="" loading="lazy"><h3>Sleep</h3><p class="big">No watch needed</p><p>Worked out from when you put your phone down and picked it up, with any 3 AM scrolling marked.</p></article>
+    <article class="tile move"><img src="img/art-steps.webp" alt="" loading="lazy"><h3>Steps</h3><p class="big">And what you did on the way</p><p>When you walked, how far, and which apps you had open while walking.</p></article>
+    <article class="tile rest"><img src="img/art-mug.webp" alt="" loading="lazy"><h3>Breaks</h3><p class="big">The time you kept</p><p>Your longest stretch away from your phone, and how often you picked it up.</p></article>
+    <article class="tile guard"><img src="img/art-shield.webp" alt="" loading="lazy"><h3>Blocker</h3><p class="big">Holds when you don't</p><p>Block an app all day, after a daily limit, or between set hours.</p></article>
+  </div>
+</section>
+
+<section class="lock" id="blocker">
+  <div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="inner">
+    <div>
+      <h2>Your friend keeps the password. You keep your evening.</h2>
+      <p>Most blockers lose to the person who set them up, because you can switch them off whenever you like. With FocusTrack a friend picks the password, and you never see it.</p>
+      <ol>
+        <li><b>Choose what to block</b>All day, after a daily limit, or during set hours.</li>
+        <li><b>Hand your friend the device</b>They type a password only they know.</li>
+        <li><b>Get on with your day</b>You can always block more. Undoing anything takes your friend.</li>
+      </ol>
+      <p class="note">On Android, the lock also covers the pages used to uninstall FocusTrack or force it to stop. On Windows, it starts again if someone closes it.</p>
+    </div>
+    <figure class="phone"><img src="img/phone-light-blocker.webp" width="1014" height="2194" loading="lazy" alt="The Blocker page, locked by a friend called Sam."></figure>
+  </div>
+</section>
+
+<section class="band sync" id="sync">
+  <div class="text">
+    <h2>Your phone, live on your PC</h2>
+    <p class="lead">Type one code to pair them. From then on your PC shows what your phone is doing as it happens.</p>
+    <dl>
+      <div><dt>Live</dt><dd>The app open on your phone right now, with a running timer.</dd></div>
+      <div><dt>Reconnects itself</dt><dd>Lose Wi-Fi, come home late, restart either one. It finds the other again and fills in what it missed.</dd></div>
+      <div><dt>Never leaves your network</dt><dd>The two talk directly over your own Wi-Fi, encrypted. There is no server in between.</dd></div>
+    </dl>
+  </div>
+  <div class="link" role="img" aria-label="A phone playing Music sends its live activity to a PC running Code Studio.">
+    <div class="live from"><small>My phone</small><b>Music</b><time id="t1">04:12</time></div>
+    <div class="wire"><i></i><i></i><i></i></div>
+    <div class="live to"><small>This PC</small><b>Code Studio</b><time id="t2">24:00</time></div>
+  </div>
+</section>
+
+<section class="band" id="look">
+  <h2>As much detail as you want</h2>
+  <div class="tabs" role="tablist" aria-label="Screens">
+    <button role="tab" id="tab-trends" aria-controls="shot" aria-selected="true" data-s="trends">Trends</button>
+    <button role="tab" id="tab-apps" aria-controls="shot" aria-selected="false" tabindex="-1" data-s="apps">Apps</button>
+    <button role="tab" id="tab-health" aria-controls="shot" aria-selected="false" tabindex="-1" data-s="health">Health</button>
+    <button role="tab" id="tab-breaks" aria-controls="shot" aria-selected="false" tabindex="-1" data-s="breaks">Breaks</button>
+    <span></span>
+    <button id="mode" aria-pressed="false">Dark</button>
+  </div>
+  <figure class="pc big-shot" id="shot" role="tabpanel" aria-labelledby="tab-trends"><img id="shot-img" src="img/pc-light-trends.webp" width="1360" height="850" loading="lazy" alt="The Trends screen on a PC"></figure>
+  <p class="caption" id="shot-text">Weeks side by side, your busiest hours, and what is creeping up.</p>
+</section>
+
+<section class="band health" id="health">
+  <div class="pair">
+    <figure class="phone"><img src="img/phone-light-sleep.webp" width="1014" height="2194" loading="lazy" alt="The Sleep page: 8 hours 37 minutes, asleep 10:33 PM, awake 7:13 AM, one phone check."></figure>
+    <figure class="phone"><img src="img/phone-light-steps.webp" width="1014" height="2194" loading="lazy" alt="The Steps page: 8,246 steps, 6.1 kilometres, and steps through the day."></figure>
+  </div>
+  <div class="text">
+    <h2>What screens do to the rest of your day</h2>
+    <p class="lead">FocusTrack reads Android's Health Connect, which Samsung Health and most watches can share with, and puts it next to your screen time.</p>
+    <ul>
+      <li>Sleep, bedtime and night-time phone checks</li>
+      <li>Steps, distance, floors and calories</li>
+      <li>Heart rate, resting rate and variability</li>
+      <li>Blood oxygen, breathing, blood pressure and weight</li>
+    </ul>
+    <p class="note">You choose what it may read, and it only shows what your devices record. It isn't a medical tool.</p>
+  </div>
+</section>
+
+<section class="band" id="film">
+  <h2>See it in under a minute</h2>
+  <video controls preload="none" poster="img/film-poster.webp" width="1920" height="1080"><source src="media/focustrack-film.mp4" type="video/mp4"></video>
+</section>
+
+<section class="band" id="questions">
+  <h2>Straight answers</h2>
+  <div class="faq">
+    <details open><summary>Where does my data go?</summary><p>Nowhere. It is stored on your PC and your phone. There is no account and no cloud. If you pair the two, they talk to each other directly over your own network.</p></details>
+    <details><summary>Can the blocker really not be bypassed?</summary><p>Not from inside the phone or PC in normal use. Someone determined can still get around it: a factory reset, safe mode or developer tools on a phone, or an administrator account on a PC. It is built to beat a weak moment, not a technician.</p></details>
+    <details><summary>What if my friend forgets the password?</summary><p>There is no reset, because a reset would be a way out. Ask them to write it down somewhere only they can find.</p></details>
+    <details><summary>Why does Android show a permanent notification?</summary><p>Android requires one for any app that keeps working in the background. FocusTrack uses it to show today's screen time.</p></details>
+    <details><summary>Why does Windows or Android warn me when I install it?</summary><p>FocusTrack is new and comes from here, not from a store. On Windows, choose More info, then Run anyway. On Android, allow your browser to install apps when it asks.</p></details>
+    <details><summary>I have an older version. How do I update?</summary><p>On a PC, just install the new one. On a phone, uninstall the old version first. That clears the history kept on that phone, but the phone's own last few days are read in again.</p></details>
+    <details><summary>Does it block websites?</summary><p>Not yet. A browser counts as one app, so you can block or limit the whole browser.</p></details>
+    <details><summary>Do I need both the PC and the phone app?</summary><p>No. Each works on its own. Pairing adds your phone's day to your PC.</p></details>
+  </div>
+</section>
+
+<section class="get" id="download">
+  <div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <img src="img/icon.svg" alt="" width="104" height="104">
+  <h2>Start with today</h2>
+  <p>Install it, carry on as usual, and look again tonight.</p>
+  <div class="row">
+    <a class="btn light" href="https://github.com/AnexDev1/Focustrack-release/releases/latest/download/FocusTrack-Setup.exe">Windows 10 and 11</a>
+    <a class="btn glass" href="https://github.com/AnexDev1/Focustrack-release/releases/latest/download/FocusTrack.apk">Android 8 and later</a>
+  </div>
+</section>
+</main>
+<footer>
+  <span class="brand"><img src="img/icon.svg" alt="" width="26" height="26">FocusTrack</span>
+  <a href="https://github.com/AnexDev1/Focustrack-release/releases">All versions</a>
+  <a href="https://github.com/AnexDev1/Focustrack-release/issues">Report a problem</a>
+  <small>Screens show sample data.</small>
+</footer>
+<script src="page.js"></script>
+</body>
+</html>

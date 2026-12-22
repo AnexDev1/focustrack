@@ -40,145 +40,256 @@ extension AppCategoryExtension on AppCategory {
     }
   }
 
-  static AppCategory fromAppName(String appName) {
-    final name = appName.toLowerCase();
+  /// Whether time here counts towards the focus score, goal and streak.
+  /// Browsers don't: without the site we can't tell work from play.
+  bool get isProductive => switch (this) {
+    AppCategory.work ||
+    AppCategory.development ||
+    AppCategory.design ||
+    AppCategory.productivity => true,
+    _ => false,
+  };
 
-    // Development
-    if (name.contains('visual studio') ||
-        name.contains('code') ||
-        name.contains('terminal') ||
-        name.contains('git') ||
-        name.contains('android studio') ||
-        name.contains('intellij') ||
-        name.contains('pycharm') ||
-        name.contains('webstorm') ||
-        name.contains('rider') ||
-        name.contains('clion') ||
-        name.contains('goland') ||
-        name.contains('datagrip') ||
-        name.contains('sublime') ||
-        name.contains('notepad++') ||
-        name.contains('powershell') ||
-        name.contains('command prompt') ||
-        name.contains('postman')) {
-      return AppCategory.development;
-    }
+  static final _cache = <String, AppCategory>{};
 
-    // Communication
-    if (name.contains('telegram') ||
-        name.contains('slack') ||
-        name.contains('discord') ||
-        name.contains('teams') ||
-        name.contains('zoom') ||
-        name.contains('meet') ||
-        name.contains('skype') ||
-        name.contains('signal') ||
-        name.contains('whatsapp') ||
-        name.contains('thunderbird') ||
-        name.contains('outlook')) {
-      return AppCategory.communication;
-    }
+  /// Categories the user picked themselves, by lower-case app name.
+  static Map<String, AppCategory> overrides = const {};
 
-    // Entertainment
-    if (name.contains('spotify') ||
-        name.contains('music') ||
-        name.contains('video') ||
-        name.contains('vlc') ||
-        name.contains('media player') ||
-        name.contains('foobar') ||
-        name.contains('netflix') ||
-        name.contains('youtube') ||
-        name.contains('twitch') ||
-        name.contains('plex')) {
-      return AppCategory.entertainment;
-    }
+  static AppCategory fromAppName(String appName) =>
+      overrides[appName.trim().toLowerCase()] ??
+      _cache.putIfAbsent(appName.trim().toLowerCase(), () {
+        final name = appName.trim().toLowerCase();
+        // Only the desktop itself, not Telegram Desktop or Docker Desktop.
+        if (name == 'desktop') return AppCategory.system;
+        for (final (category, pattern) in _rules) {
+          if (pattern.hasMatch(name)) return category;
+        }
+        return AppCategory.other;
+      });
 
-    // Social
-    if (name.contains('twitter') ||
-        name.contains('facebook') ||
-        name.contains('instagram') ||
-        name.contains('reddit') ||
-        name.contains('social') ||
-        name.contains('tiktok')) {
-      return AppCategory.social;
-    }
+  /// First match wins. Keywords match whole words only, so "word" doesn't
+  /// claim 1Password and "git" doesn't claim Digital Clock.
+  static final List<(AppCategory, RegExp)> _rules = [
+    for (final (category, words) in _keywords)
+      (
+        category,
+        RegExp(
+          '(?<![a-z0-9])(?:${words.map(RegExp.escape).join('|')})(?![a-z0-9])',
+        ),
+      ),
+  ];
 
-    // Gaming
-    if (name.contains('steam') ||
-        name.contains('game') ||
-        name.contains('epic games') ||
-        name.contains('gog') ||
-        name.contains('battle.net') ||
-        name.contains('blizzard')) {
-      return AppCategory.gaming;
-    }
-
-    // Design
-    if (name.contains('figma') ||
-        name.contains('photoshop') ||
-        name.contains('illustrator') ||
-        name.contains('after effects') ||
-        name.contains('premiere') ||
-        name.contains('gimp') ||
-        name.contains('inkscape') ||
-        name.contains('blender') ||
-        name.contains('canva')) {
-      return AppCategory.design;
-    }
-
-    // Productivity
-    if (name.contains('notion') ||
-        name.contains('trello') ||
-        name.contains('todoist') ||
-        name.contains('asana') ||
-        name.contains('clickup') ||
-        name.contains('jira') ||
-        name.contains('calendar') ||
-        name.contains('keep') ||
-        name.contains('drive') ||
-        name.contains('onenote') ||
-        name.contains('evernote') ||
-        name.contains('planner')) {
-      return AppCategory.productivity;
-    }
-
-    // Browsers
-    if (name.contains('chrome') ||
-        name.contains('firefox') ||
-        name.contains('safari') ||
-        name.contains('edge') ||
-        name.contains('opera') ||
-        name.contains('brave') ||
-        name.contains('vivaldi') ||
-        name.contains('browser')) {
-      return AppCategory.browser;
-    }
-
-    // System
-    if (name.contains('file explorer') ||
-        name.contains('task manager') ||
-        name.contains('settings') ||
-        name.contains('notepad') ||
-        name.contains('paint') ||
-        name.contains('calculator') ||
-        name.contains('registry') ||
-        name.contains('remote desktop') ||
-        name.contains('snipping')) {
-      return AppCategory.system;
-    }
-
-    // Work
-    if (name.contains('office') ||
-        name.contains('excel') ||
-        name.contains('word') ||
-        name.contains('powerpoint') ||
-        name.contains('sheets') ||
-        name.contains('docs')) {
-      return AppCategory.work;
-    }
-
-    return AppCategory.other;
-  }
+  static const List<(AppCategory, List<String>)> _keywords = [
+    (
+      AppCategory.system,
+      [
+        'file explorer',
+        'files',
+        'file manager',
+        'task manager',
+        'settings',
+        'control panel',
+        'calculator',
+        'clock',
+        'registry editor',
+        'remote desktop',
+        'remote desktop connection',
+        'snipping tool',
+        '1password',
+        'bitwarden',
+        'launcher',
+        '7-zip',
+      ],
+    ),
+    (
+      AppCategory.development,
+      [
+        'visual studio',
+        'visual studio code',
+        'code',
+        'vscodium',
+        'cursor',
+        'antigravity',
+        'windsurf',
+        'zed',
+        'terminal',
+        'git',
+        'git bash',
+        'github',
+        'github desktop',
+        'gitlab',
+        'android studio',
+        'intellij',
+        'intellij idea',
+        'pycharm',
+        'webstorm',
+        'phpstorm',
+        'rider',
+        'clion',
+        'goland',
+        'datagrip',
+        'sublime text',
+        'notepad++',
+        'powershell',
+        'command prompt',
+        'postman',
+        'docker',
+        'docker desktop',
+        'filezilla',
+        'putty',
+        'winscp',
+        'termux',
+        'claude code',
+      ],
+    ),
+    (
+      AppCategory.entertainment,
+      [
+        'spotify',
+        'music',
+        'video',
+        'videos',
+        'vlc',
+        'media player',
+        'foobar2000',
+        'netflix',
+        'youtube',
+        'twitch',
+        'plex',
+        'prime video',
+        'disney+',
+        'movies',
+        'podcasts',
+      ],
+    ),
+    (
+      AppCategory.communication,
+      [
+        'telegram',
+        'ayugram',
+        '64gram',
+        'slack',
+        'discord',
+        'teams',
+        'zoom',
+        'meet',
+        'skype',
+        'signal',
+        'whatsapp',
+        'messenger',
+        'viber',
+        'imo',
+        'thunderbird',
+        'outlook',
+        'gmail',
+        'mail',
+        'messages',
+        'phone',
+        'contacts',
+      ],
+    ),
+    (
+      AppCategory.social,
+      [
+        'twitter',
+        'facebook',
+        'instagram',
+        'reddit',
+        'tiktok',
+        'snapchat',
+        'linkedin',
+        'pinterest',
+        'threads',
+      ],
+    ),
+    (
+      AppCategory.gaming,
+      [
+        'steam',
+        'game',
+        'games',
+        'epic games',
+        'gog galaxy',
+        'battle.net',
+        'blizzard',
+        'xbox',
+        'minecraft',
+        'roblox',
+        'valorant',
+      ],
+    ),
+    (
+      AppCategory.design,
+      [
+        'figma',
+        'photoshop',
+        'illustrator',
+        'after effects',
+        'premiere',
+        'premiere pro',
+        'gimp',
+        'inkscape',
+        'blender',
+        'canva',
+        'lightroom',
+        'davinci resolve',
+      ],
+    ),
+    (
+      AppCategory.productivity,
+      [
+        'notion',
+        'obsidian',
+        'trello',
+        'todoist',
+        'asana',
+        'clickup',
+        'jira',
+        'calendar',
+        'keep',
+        'keep notes',
+        'drive',
+        'onenote',
+        'evernote',
+        'planner',
+        'notes',
+        'claude',
+        'chatgpt',
+      ],
+    ),
+    (
+      AppCategory.browser,
+      [
+        'chrome',
+        'chromium',
+        'firefox',
+        'safari',
+        'edge',
+        'opera',
+        'brave',
+        'vivaldi',
+        'librewolf',
+        'browser',
+        'internet explorer',
+      ],
+    ),
+    (
+      AppCategory.work,
+      [
+        'office',
+        'excel',
+        'word',
+        'powerpoint',
+        'access',
+        'sheets',
+        'docs',
+        'slides',
+        'acrobat',
+        'libreoffice',
+      ],
+    ),
+    (AppCategory.system, ['notepad', 'paint']),
+  ];
 }
 
 class AppStats {

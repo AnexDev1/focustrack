@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:focustrack/database/app_usage_database.dart';
+import 'package:focustrack/services/background.dart';
+import 'package:focustrack/services/icon_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:drift/native.dart';
@@ -49,12 +51,26 @@ Future<Directory> resolveDatabaseDirectory() async {
   return fallbackDir;
 }
 
+/// Icons of the paired device's apps.
+final iconStoreProvider = FutureProvider<IconStore>((ref) async {
+  final folder = await resolveDatabaseDirectory();
+  return IconStore(Directory(p.join(folder.path, 'icons')));
+});
+
+/// Goes up when icons from the paired device arrive.
+final iconRevisionProvider = StateProvider<int>((ref) => 0);
+
 // Future provider to initialize the database
 final databaseInitializerProvider = FutureProvider<AppUsageDatabase>((
   ref,
 ) async {
   final appDir = await resolveDatabaseDirectory();
   final file = File(p.join(appDir.path, 'app_usage.db'));
-  final database = AppUsageDatabase(NativeDatabase(file));
+  final database = AppUsageDatabase(
+    // Off the UI thread, so saving and loading never drop a frame.
+    useIsolates
+        ? NativeDatabase.createInBackground(file)
+        : NativeDatabase(file),
+  );
   return database;
 });

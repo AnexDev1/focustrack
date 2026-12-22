@@ -5,7 +5,7 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 flutter build windows --release
 
 $candidates = @(
-    "C:\Users\hp\Tools\Inno Setup 6\ISCC.exe",
+    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
     "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
     "C:\Program Files\Inno Setup 6\ISCC.exe"
 )
@@ -16,4 +16,4 @@ if (-not $inno) {
 }
 
 & $inno "installer\FocusTrack.iss"
-Write-Host "Installer built at installer\dist\FocusTrack-Setup-1.1.1.exe"
+Write-Host "Installer built at installer\dist\FocusTrack-Setup.exe"

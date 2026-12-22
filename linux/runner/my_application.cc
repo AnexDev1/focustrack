@@ -56,10 +56,10 @@ static void my_application_activate(GApplication* application) {
 
   gtk_window_set_default_size(window, 1280, 720);
 
-  // set icon to match landing page bullseye
+  // set icon to match the app logo
   // The PNG is included in flutter assets at runtime.
   // The binary's working directory will be the executable location; the asset
-  // path is ../data/flutter_assets/assets/target.png relative to that.
+  // path is ../data/flutter_assets/assets/logo.png relative to that.
   g_autofree gchar* executable_path = g_file_read_link("/proc/self/exe", NULL);
   if (executable_path != NULL) {
     g_autofree gchar* executable_dir = g_path_get_dirname(executable_path);
@@ -69,7 +69,7 @@ static void my_application_activate(GApplication* application) {
         "data",
         "flutter_assets",
         "assets",
-        "target.png",
+        "logo.png",
         NULL);
     gtk_window_set_default_icon_from_file(icon_path, NULL);
   }

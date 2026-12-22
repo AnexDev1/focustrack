@@ -1,8 +1,8 @@
 FocusTrack Privacy Notice
 
-Last updated: March 10, 2026
+Last updated: December 22, 2026
 
-FocusTrack is a privacy-first desktop application. The application stores screen time activity, app usage summaries, and related analytics locally on your device so that you can review your own productivity data.
+FocusTrack is a privacy-first app for PCs and phones. It stores screen time activity, app usage summaries, and related analytics locally on your device so that you can review your own productivity data.
 
 By default, FocusTrack does not require an account and does not upload your activity history to FocusTrack-operated servers.
 
@@ -10,6 +10,9 @@ FocusTrack may locally store:
 - Active app names and window titles
 - Session timestamps and durations
 - Category totals, streaks, analytics, and preferences
+- On a phone, if you allow it: steps, sleep, heart rate and other health data read from Health Connect
+
+If you pair a phone with a PC, the two exchange this data directly over your own network, encrypted with the code you typed. It does not pass through a server.
 
 FocusTrack does not, by default:
 - Log keystrokes
@@ -19,4 +22,4 @@ FocusTrack does not, by default:
 
 Export features may create JSON or CSV files on your device when you choose to export your data.
 
-If you distribute FocusTrack publicly, replace any placeholder contact or support information with your own.
+Questions and problems: https://github.com/AnexDev1/Focustrack-release/issues

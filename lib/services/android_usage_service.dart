@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
+import 'package:focustrack/services/usage_summary.dart';
 
 /// Data class for an app usage session from Android UsageStats.
 class AndroidAppSession {
@@ -16,16 +19,6 @@ class AndroidAppSession {
     required this.endTime,
     required this.durationMs,
   });
-
-  factory AndroidAppSession.fromMap(Map<dynamic, dynamic> map) {
-    return AndroidAppSession(
-      packageName: map['packageName'] as String? ?? '',
-      appName: map['appName'] as String? ?? 'Unknown',
-      startTime: map['startTime'] as int? ?? 0,
-      endTime: map['endTime'] as int? ?? 0,
-      durationMs: map['durationMs'] as int? ?? 0,
-    );
-  }
 }
 
 /// Data class for aggregated app usage stats.
@@ -152,20 +145,52 @@ class AndroidUsageStatsService {
     }
   }
 
+  /// One day of sessions as the phone recorded it, for `savePhoneDay`. Null
+  /// without usage access.
+  static Future<Map<String, dynamic>?> getDay(DateTime day) async {
+    final json = await _channel.invokeMethod<String>('usageDay', {
+      'from': day.millisecondsSinceEpoch,
+      'to': DateTime(day.year, day.month, day.day + 1).millisecondsSinceEpoch,
+    });
+    return json == null ? null : jsonDecode(json) as Map<String, dynamic>;
+  }
+
+  /// Android's own weekly totals by app, for days older than its sessions.
+  static Future<List<UsageWeek>> getWeeks(DateTime from, DateTime to) async {
+    final String? json;
+    try {
+      json = await _channel.invokeMethod<String>('usageWeeks', {
+        'from': from.millisecondsSinceEpoch,
+        'to': to.millisecondsSinceEpoch,
+      });
+    } on Exception {
+      // Only fills in older days: the recorded ones can do without it.
+      return const [];
+    }
+    return [
+      for (final w in (json == null ? const [] : jsonDecode(json) as List))
+        (
+          from: DateTime.fromMillisecondsSinceEpoch(w['from'] as int),
+          to: DateTime.fromMillisecondsSinceEpoch(w['to'] as int),
+          apps: (w['apps'] as Map<String, dynamic>).cast<String, int>(),
+        ),
+    ];
+  }
+
   /// Get detailed usage events (individual sessions) for today.
   static Future<List<AndroidAppSession>> getTodayEvents() async {
-    try {
-      final result = await _channel.invokeMethod<List<dynamic>>(
-        'getTodayUsageEvents',
-      );
-      if (result == null) return [];
-      return result
-          .cast<Map<dynamic, dynamic>>()
-          .map((m) => AndroidAppSession.fromMap(m))
-          .toList();
-    } on PlatformException {
-      return [];
-    }
+    final now = DateTime.now();
+    final day = await getDay(DateTime(now.year, now.month, now.day));
+    return [
+      for (final s in (day?['sessions'] as List? ?? const []))
+        AndroidAppSession(
+          packageName: (s as Map)['app'] as String,
+          appName: s['app'] as String,
+          startTime: s['start'] as int,
+          endTime: s['end'] as int,
+          durationMs: s['ms'] as int,
+        ),
+    ];
   }
 
   /// Get the human-readable display name for a package.
