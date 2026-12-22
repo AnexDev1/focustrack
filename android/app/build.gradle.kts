@@ -32,6 +32,16 @@ android {
         versionName = flutter.versionName
     }
 
+    // `flutter build apk --release --split-per-abi` makes a small file for each
+    // kind of processor, and this adds one for all of them.
+    if (project.hasProperty("split-per-abi")) splits.abi.isUniversalApk = true
+    packaging.jniLibs {
+        // Compressed, for a far smaller download; Android unpacks it on install.
+        useLegacyPackaging = true
+        // Flutter doesn't run on 32-bit x86, so don't look as if we did.
+        excludes += "lib/x86/**"
+    }
+
     signingConfigs {
         if (!key.isEmpty) create("release") {
             storeFile = file(key.getProperty("storeFile"))

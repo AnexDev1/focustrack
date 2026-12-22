@@ -54,3 +54,23 @@
     }, 1000);
   }
 }
+
+// A smaller Android file, but only when the phone is clear about which one it
+// needs: the wrong one won't install, and the usual link fits every phone.
+if (/Android/.test(navigator.userAgent)) {
+  const pick = (kind) => {
+    for (const a of document.querySelectorAll('[data-apk]')) {
+      a.href = a.href.replace('FocusTrack.apk', `FocusTrack-${kind}.apk`);
+    }
+  };
+  if (/aarch64/.test(navigator.platform)) pick('arm64');
+  else {
+    navigator.userAgentData?.getHighEntropyValues?.(['architecture', 'bitness'])
+      .then(({ architecture, bitness }) => {
+        if (architecture !== 'arm') return;
+        if (bitness === '64') pick('arm64');
+        if (bitness === '32') pick('arm32');
+      })
+      .catch(() => {});
+  }
+}
